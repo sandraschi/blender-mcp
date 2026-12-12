@@ -8,6 +8,7 @@
 - **Assfix 2026-10-02 (first full pass, 59/100):** `blender_shutdown` tool (confirm-gated), `GET /api/capabilities` standard endpoint, fixed unbound-variable fallthrough in agentic loop + async `list_tools` handling in CLI
 
 ### Changed
+- **Asset downloads:** tar bundles extract with `filter="data"` (PEP 706), so a member name or link cannot write outside the destination
 - `.gitignore` now covers `reports/` (assfix working snapshots)
 - Ruff S110/S112 un-ignored; 14 silent `except: pass` sites now log at debug
 - Pydantic v1 `.dict()`/`.schema()` replaced with `.model_dump()`/`.model_json_schema()`
