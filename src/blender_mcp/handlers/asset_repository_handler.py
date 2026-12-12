@@ -106,7 +106,9 @@ class RepositoryManager:
                     # Member names come from the downloaded URL, so "../x" would
                     # be written outside extract_to; "data" (PEP 706) refuses it.
                     tar_ref.extractall(extract_to, filter="data")
-                    extracted_files = [os.path.join(extract_to, m.name) for m in tar_ref.getmembers()]
+                    # "data" strips a leading "/" from a member name, so the list
+                    # must strip it too or it points outside extract_to.
+                    extracted_files = [os.path.join(extract_to, m.name.lstrip("/")) for m in tar_ref.getmembers()]
 
             logger.info(f"Extracted {len(extracted_files)} files from {archive_path}")
             return extracted_files

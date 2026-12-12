@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import tarfile
+from pathlib import Path
 
 import pytest
 
@@ -51,7 +52,19 @@ def test_extract_archive_refuses_a_member_that_walks_out(tmp_path):
     dest.mkdir()
     archive = _tar_with(tmp_path, "../escaped.txt")
 
-    with pytest.raises(Exception, match="outside the destination"):
+    with pytest.raises(Exception, match=r"^Extraction failed: .*outside the destination"):
         RepositoryManager()._extract_archive(str(archive), str(dest))
 
     assert not (tmp_path / "escaped.txt").exists()
+
+
+def test_absolute_member_lands_inside_the_destination(tmp_path):
+    dest = tmp_path / "assets"
+    dest.mkdir()
+    archive = _tar_with(tmp_path, "/abs.txt")
+
+    written = RepositoryManager()._extract_archive(str(archive), str(dest))
+
+    for path in written:
+        assert Path(path).exists(), path
+        assert Path(path).is_relative_to(dest), path
