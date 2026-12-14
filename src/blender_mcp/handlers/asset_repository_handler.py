@@ -103,8 +103,11 @@ class RepositoryManager:
 
             elif archive_path.endswith((".tar.gz", ".tar.bz2", ".tar.xz")):
                 with tarfile.open(archive_path, "r:*") as tar_ref:
-                    tar_ref.extractall(extract_to)
-                    extracted_files = [os.path.join(extract_to, m.name) for m in tar_ref.getmembers()]
+                    # PEP 706 "data" filter: refuses members and links that leave
+                    # extract_to (path traversal, CVE-2007-4559). Absolute names are
+                    # stripped of their leading "/" by tarfile, so the list mirrors that.
+                    tar_ref.extractall(extract_to, filter="data")
+                    extracted_files = [os.path.join(extract_to, m.name.lstrip("/")) for m in tar_ref.getmembers()]
 
             logger.info(f"Extracted {len(extracted_files)} files from {archive_path}")
             return extracted_files
