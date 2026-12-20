@@ -1,6 +1,7 @@
 import { Box, Database, Download, Loader2, RefreshCw, Save, Search, Star, Tag } from "lucide-react";
 import { useState } from "react";
 import { callTool } from "../api/mcp";
+import { TripoPanel } from "../components/TripoPanel";
 
 interface RepoObject {
   id: string;
@@ -164,6 +165,8 @@ export default function RepositoryPage() {
           Refresh
         </button>
       </div>
+
+      <TripoPanel />
 
       {message && (
         <div

@@ -17,6 +17,7 @@ Environment variables and Claude Desktop config for blender-mcp.
 | `BLENDER_MCP_LLM_MODEL` | discovered | Model id for that endpoint (both must be set to override discovery) |
 | `BLENDER_MCP_LLM_KEY` | `OPENAI_API_KEY` | Bearer key for that endpoint, if it needs one |
 | `BLENDER_MCP_LLM_VISION` | `0` | `1` when the model takes images (Review and fix then sends a viewport screenshot) |
+| `TRIPO_API_KEY` | key saved in Settings | Tripo text-to-3D key; overrides the one saved from the webapp (`~/.blender-mcp/keys.json`) |
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | Ollama API (script generation, model list) |
 | `OPENAI_API_BASE` | - | Cloud or vLLM OpenAI-compatible endpoint (Tier B weak-PC path) |
 | `OPENAI_API_KEY` | - | API key for cloud / vLLM when required |

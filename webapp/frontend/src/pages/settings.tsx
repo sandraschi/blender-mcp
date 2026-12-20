@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getConfig, listLocalModels, updateConfig } from "../api/mcp";
+import { TripoKeySettings } from "../components/TripoPanel";
 
 type LLMProvider = "ollama" | "lmstudio" | "cloud";
 
@@ -507,6 +508,8 @@ export default function Settings() {
             </div>
           )}
         </div>
+
+        <TripoKeySettings />
 
         {/* Blender Connection */}
         <div className="bg-card border border-border rounded-lg p-6">

@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Added
+- **Tripo models** (Repository page; REST `/api/v1/tripo/*`): API key setting (Settings page, checked
+  against Tripo, stored server-side in `~/.blender-mcp/keys.json`, never returned), credit balance, your
+  generations (Tripo usage history, last 31 days) merged with a local index searchable by prompt,
+  generate, download GLB + thumbnail into the depot, import into the open Blender window.
 - **Build from a prompt** (webapp Projects and AI Constructor pages; REST `/api/v1/build`): a language
   model (LM Studio or Ollama found automatically, or any OpenAI-compatible endpoint) plans a scene as
   real tool calls. Structured output keeps replies valid JSON; every call is checked against the tool's
@@ -23,6 +27,9 @@
 - Native Blender 5.3 Gaussian-splat import, geometry-nodes modifier inputs, boolean solver.
 
 ### Fixed
+- Tripo moved to its v3 API (`openapi.tripo3d.ai/v3`); the v2 `/openapi/task` calls and the
+  `model_version` field are gone. Downloads no longer send the API key to Tripo's signed file URLs, and
+  `banned` / `expired` task states end the poll.
 - **`blender_materials`**: `create_wood` passed `base_color` to a handler without that parameter and
   failed on every call; `create_glass` passed the colour under a name its handler ignores.
 - `list_local_models` asked `localhost:1234` / `localhost:11434`, which on Windows can resolve to IPv6

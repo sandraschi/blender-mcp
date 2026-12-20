@@ -202,3 +202,49 @@ export const sessionApi = {
   start: () => request<SessionStatus & { action: string }>("/api/v1/blender/session/start", { method: "POST" }),
   stop: () => request<SessionStatus>("/api/v1/blender/session/stop", { method: "POST" }),
 };
+
+// -- Tripo (src/blender_mcp/utils/tripo.py) --
+
+export interface TripoKeyStatus {
+  configured: boolean;
+  source: "env" | "saved" | null;
+  hint: string | null;
+}
+
+export interface TripoBalance {
+  balance: number;
+  frozen: number;
+  currency: string;
+  balance_amount: string;
+}
+
+export interface TripoItem {
+  task_id: string;
+  type: string;
+  status: string;
+  progress: number | null;
+  prompt: string | null;
+  created_at: string | null;
+  thumbnail_url: string | null;
+  model_url_live: boolean;
+  files_expire_at: string | null;
+  files_expired: boolean;
+  downloaded: boolean;
+  credits: number | null;
+  error: string | null;
+}
+
+const T = "/api/v1/tripo";
+
+export const tripoApi = {
+  keyStatus: () => request<TripoKeyStatus>(`${T}/key`),
+  saveKey: (key: string) => request<TripoKeyStatus>(`${T}/key`, { method: "PUT", body: JSON.stringify({ key }) }),
+  balance: () => request<TripoBalance>(`${T}/balance`),
+  library: (q: string, days = 31) =>
+    request<{ items: TripoItem[]; days: number }>(`${T}/library?q=${encodeURIComponent(q)}&days=${days}`),
+  generate: (prompt: string) =>
+    request<{ task_id: string }>(`${T}/generate`, { method: "POST", body: JSON.stringify({ prompt }) }),
+  download: (id: string) => request<{ path: string }>(`${T}/tasks/${id}/download`, { method: "POST" }),
+  importToBlender: (id: string) => request<{ path: string }>(`${T}/tasks/${id}/import`, { method: "POST" }),
+  localThumbUrl: (id: string) => `${BASE}${T}/tasks/${id}/thumbnail`,
+};
