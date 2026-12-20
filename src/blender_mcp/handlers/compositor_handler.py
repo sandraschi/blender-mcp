@@ -105,36 +105,25 @@ async def enable_compositor(use_nodes: bool = True, use_sequencer: bool = False,
 
 def enable_compositor():
     scene = bpy.context.scene
-    scene.use_nodes = {str(use_nodes).lower()}
-    scene.render.use_compositing = {str(use_nodes).lower()}
-    scene.render.use_sequencer = {str(use_sequencer).lower()}
+    scene.render.use_compositing = {use_nodes!r}
+    scene.render.use_sequencer = {use_sequencer!r}
+    if not {use_nodes!r}:
+        return {{'status': 'SUCCESS', 'use_nodes': False, 'use_sequencer': scene.render.use_sequencer}}
 
-    # Clear existing nodes if needed
-    if scene.node_tree:
-        for node in scene.node_tree.nodes:
-            scene.node_tree.nodes.remove(node)
-
-    # Create input and output nodes
-    if {str(use_nodes).lower()} and not scene.node_tree:
-        scene.node_tree = bpy.data.node_groups.new('CompositorNodeTree', 'CompositorNodeTree')
-
-        # Create input node
-        input_node = scene.node_tree.nodes.new('CompositorNodeRLayers')
-        input_node.location = (-200, 0)
-
-        # Create output node
-        output_node = scene.node_tree.nodes.new('CompositorNodeComposite')
-        output_node.location = (200, 0)
-
-        # Link them
-        scene.node_tree.links.new(
-            input_node.outputs[0],
-            output_node.inputs[0]
-        )
+    # Fresh tree: Render Layers -> output (Composite <5.0, Group Output 5.x)
+    tree = _mcp_comp_tree(scene, create=True)
+    for node in list(tree.nodes):
+        tree.nodes.remove(node)
+    input_node = tree.nodes.new('CompositorNodeRLayers')
+    input_node.location = (-200, 0)
+    output_node = _mcp_comp_output(tree)
+    output_node.location = (200, 0)
+    tree.links.new(input_node.outputs['Image'], output_node.inputs[0])
 
     return {{
         'status': 'SUCCESS',
-        'use_nodes': scene.use_nodes,
+        'use_nodes': True,
+        'tree': tree.name,
         'use_sequencer': scene.render.use_sequencer
     }}
 
@@ -165,11 +154,37 @@ async def add_compositor_node(
 
 def add_node():
     scene = bpy.context.scene
-    if not scene.node_tree:
-        return {{'status': 'ERROR', 'error': 'Compositor not enabled'}}
+    tree = _mcp_comp_tree(scene, create=True)
+
+    # Blender 5.0 replaced several compositor-only nodes with the shared
+    # shader-style nodes; map the old ids so existing callers keep working.
+    aliases = {{
+        'CompositorNodeMixRGB': ('ShaderNodeMix', {{'data_type': 'RGBA'}}),
+        'CompositorNodeMath': ('ShaderNodeMath', {{}}),
+        'CompositorNodeMapRange': ('ShaderNodeMapRange', {{}}),
+        'CompositorNodeValToRGB': ('ShaderNodeValToRGB', {{}}),
+        'CompositorNodeCombineXYZ': ('ShaderNodeCombineXYZ', {{}}),
+        'CompositorNodeSeparateXYZ': ('ShaderNodeSeparateXYZ', {{}}),
+        'CompositorNodeCombRGBA': ('CompositorNodeCombineColor', {{'mode': 'RGB'}}),
+        'CompositorNodeCombHSVA': ('CompositorNodeCombineColor', {{'mode': 'HSV'}}),
+        'CompositorNodeCombYUVA': ('CompositorNodeCombineColor', {{'mode': 'YUV'}}),
+        'CompositorNodeCombYCCA': ('CompositorNodeCombineColor', {{'mode': 'YCC'}}),
+        'CompositorNodeSepRGBA': ('CompositorNodeSeparateColor', {{'mode': 'RGB'}}),
+        'CompositorNodeSepHSVA': ('CompositorNodeSeparateColor', {{'mode': 'HSV'}}),
+        'CompositorNodeSepYUVA': ('CompositorNodeSeparateColor', {{'mode': 'YUV'}}),
+        'CompositorNodeSepYCCA': ('CompositorNodeSeparateColor', {{'mode': 'YCC'}}),
+    }}
+    requested = '{node_type}'
+    node_id, presets = requested, {{}}
+    if not hasattr(bpy.types, node_id) and node_id in aliases:
+        node_id, presets = aliases[node_id]
+    if not hasattr(bpy.types, node_id):
+        return {{'status': 'ERROR', 'error': f"Node type '{{requested}}' does not exist in Blender {{bpy.app.version_string}}"}}
 
     # Create the node
-    node = scene.node_tree.nodes.new('{node_type}')
+    node = tree.nodes.new(node_id)
+    for key, value in presets.items():
+        setattr(node, key, value)
     if '{node_name}':
         node.name = '{node_name}'
     node.location = {list(location)}
@@ -213,12 +228,13 @@ async def connect_compositor_nodes(
 
 def connect_nodes():
     scene = bpy.context.scene
-    if not scene.node_tree:
+    tree = _mcp_comp_tree(scene, create=False)
+    if tree is None:
         return {{'status': 'ERROR', 'error': 'Compositor not enabled'}}
 
     # Get the nodes
-    node_from = scene.node_tree.nodes.get('{from_node}')
-    node_to = scene.node_tree.nodes.get('{to_node}')
+    node_from = tree.nodes.get('{from_node}')
+    node_to = tree.nodes.get('{to_node}')
 
     if not node_from or not node_to:
         return {{'status': 'ERROR', 'error': 'One or both nodes not found'}}
@@ -243,7 +259,7 @@ def connect_nodes():
         return {{'status': 'ERROR', 'error': 'One or both sockets not found'}}
 
     # Connect the nodes
-    scene.node_tree.links.new(socket_from, socket_to)
+    tree.links.new(socket_from, socket_to)
 
     return {{
         'status': 'SUCCESS',
@@ -275,55 +291,42 @@ async def create_glow_effect(threshold: float = 0.8, size: int = 10, quality: in
 
 def create_glow():
     scene = bpy.context.scene
-    if not scene.node_tree:
-        return {{'status': 'ERROR', 'error': 'Compositor not enabled'}}
+    scene.render.use_compositing = True
+    tree = _mcp_comp_tree(scene, create=True)
 
     # Get or create input and output nodes
-    rl_node = next((n for n in scene.node_tree.nodes if n.type == 'R_LAYERS'), None)
+    rl_node = next((n for n in tree.nodes if n.type == 'R_LAYERS'), None)
     if not rl_node:
-        rl_node = scene.node_tree.nodes.new('CompositorNodeRLayers')
+        rl_node = tree.nodes.new('CompositorNodeRLayers')
         rl_node.location = (-400, 0)
+    output_node = _mcp_comp_output(tree)
+    output_node.location = (400, 0)
 
-    output_node = next((n for n in scene.node_tree.nodes if n.type == 'COMPOSITE'), None)
-    if not output_node:
-        output_node = scene.node_tree.nodes.new('CompositorNodeComposite')
-        output_node.location = (400, 0)
+    # Glare's Image output is the input with the glow added, so it feeds the
+    # output directly. 5.x exposes its settings as input sockets (menu values
+    # are display names, Size is a 0..1 factor); 4.x uses node properties.
+    glare_node = tree.nodes.new('CompositorNodeGlare')
+    glare_node.location = (0, 0)
+    quality_idx = max(0, min(2, {int(quality)}))
+    if 'Type' in glare_node.inputs:
+        glare_node.inputs['Type'].default_value = 'Fog Glow'
+        glare_node.inputs['Quality'].default_value = ('Low', 'Medium', 'High')[quality_idx]
+        glare_node.inputs['Threshold'].default_value = {float(threshold)}
+        glare_node.inputs['Size'].default_value = max(0.0, min(1.0, {int(size)} / 10.0))
+    else:
+        glare_node.glare_type = 'FOG_GLOW'
+        glare_node.quality = ('LOW', 'MEDIUM', 'HIGH')[quality_idx]
+        glare_node.threshold = {float(threshold)}
+        glare_node.size = max(6, min(9, {int(size)}))
 
-    # Create glow nodes
-    rgb_node = scene.node_tree.nodes.new('CompositorNodeRGB')
-    rgb_node.location = (0, 0)
-
-    color_mix = scene.node_tree.nodes.new('CompositorNodeMixRGB')
-    color_mix.location = (200, 0)
-    color_mix.blend_type = 'ADD'
-
-    glare_node = scene.node_tree.nodes.new('CompositorNodeGlare')
-    glare_node.location = (0, -200)
-    glare_node.glare_type = 'FOG_GLOW'
-    glare_node.quality = '{quality}'
-    glare_node.threshold = {threshold}
-    glare_node.size = {size}
-
-    # Link nodes
-    links = scene.node_tree.links
-
-    # Connect render layer to glare and mix
-    links.new(rl_node.outputs[0], glare_node.inputs[0])
-    links.new(rl_node.outputs[0], color_mix.inputs[1])
-
-    # Connect glare to mix
-    links.new(glare_node.outputs[0], color_mix.inputs[2])
-
-    # Connect mix to output
-    links.new(color_mix.outputs[0], output_node.inputs[0])
+    links = tree.links
+    links.new(rl_node.outputs['Image'], glare_node.inputs['Image'])
+    links.new(glare_node.outputs['Image'], output_node.inputs[0])
 
     return {{
         'status': 'SUCCESS',
-        'nodes_created': [
-            rgb_node.name,
-            color_mix.name,
-            glare_node.name
-        ]
+        'nodes_created': [glare_node.name],
+        'tree': tree.name
     }}
 
 try:

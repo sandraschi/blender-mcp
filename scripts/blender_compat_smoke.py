@@ -75,11 +75,14 @@ def make_fixtures(blender: str) -> None:
     if not FIX_MP4.exists():
         script = FIXTURES / "make_mp4.py"
         script.write_text(_MAKE_MP4.replace("{path}", str(FIX_MP4)))
-        subprocess.run([blender, "-b", "--factory-startup", "--python", str(script)], capture_output=True, timeout=300, check=False)
+        subprocess.run(
+            [blender, "-b", "--factory-startup", "--python", str(script)], capture_output=True, timeout=300, check=False
+        )
         produced = sorted(FIXTURES.glob("clip.mp4*"))
         if produced and not FIX_MP4.exists():
             produced[0].rename(FIX_MP4)
     print(f"fixtures: {FIXTURES} (mp4 {'ok' if FIX_MP4.exists() else 'MISSING'})")
+
 
 KEYED_CUBE = """
 import bpy
@@ -122,11 +125,23 @@ class Case:
 CASES: list[Case] = [
     # animation (layered actions in 5.x)
     Case("animation", "animation_handler", "set_keyframe", {"object_name": "Cube", "frame": 5, "location": (1, 2, 3)}),
-    Case("animation", "animation_handler", "set_interpolation", {"object_name": "Cube", "interpolation": "LINEAR"}, KEYED_CUBE),
+    Case(
+        "animation",
+        "animation_handler",
+        "set_interpolation",
+        {"object_name": "Cube", "interpolation": "LINEAR"},
+        KEYED_CUBE,
+    ),
     Case("animation", "animation_handler", "set_easing", {"object_name": "Cube", "easing": "EASE_IN"}, KEYED_CUBE),
     Case("animation", "animation_handler", "list_actions", {}, KEYED_CUBE),
     Case("animation", "animation_handler", "push_action_to_nla", {"object_name": "Cube"}, KEYED_CUBE),
-    Case("animation", "animation_handler", "bake_action", {"object_name": "Cube", "frame_end": 20, "bake_types": "OBJECT"}, KEYED_CUBE),
+    Case(
+        "animation",
+        "animation_handler",
+        "bake_action",
+        {"object_name": "Cube", "frame_end": 20, "bake_types": "OBJECT"},
+        KEYED_CUBE,
+    ),
     Case("animation", "animation_handler", "animate_location", {"object_name": "Cube", "end_frame": 20}),
     # lighting (generated scripts used to call the server-side logger)
     Case("lighting", "lighting_handler", "create_sun_light", {"name": "Sun"}),
@@ -134,35 +149,102 @@ CASES: list[Case] = [
     # vse (strips in 5.x)
     Case("vse", "vse_handler", "add_color", {"channel": 3, "frame": 1, "length": 30, "strip_name": "C3"}),
     Case("vse", "vse_handler", "add_text", {"text": "Hi", "channel": 3, "frame": 1, "length": 30}),
-    Case("vse", "vse_handler", "add_effect", {"effect_type": "CROSS", "strip1_name": "ColorA", "strip2_name": "ColorB", "channel": 4, "frame": 10, "length": 20}, VSE_WITH_STRIPS),
+    Case(
+        "vse",
+        "vse_handler",
+        "add_effect",
+        {
+            "effect_type": "CROSS",
+            "strip1_name": "ColorA",
+            "strip2_name": "ColorB",
+            "channel": 4,
+            "frame": 10,
+            "length": 20,
+        },
+        VSE_WITH_STRIPS,
+    ),
     Case("vse", "vse_handler", "list_strips", {}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "delete_strip", {"strip_name": "ColorA"}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "cut_strip", {"strip_name": "ColorA", "frame": 20}, VSE_WITH_STRIPS),
-    Case("vse", "vse_handler", "trim_strip", {"strip_name": "ColorA", "frame_offset_start": 2, "frame_offset_end": 2}, VSE_WITH_STRIPS),
+    Case(
+        "vse",
+        "vse_handler",
+        "trim_strip",
+        {"strip_name": "ColorA", "frame_offset_start": 2, "frame_offset_end": 2},
+        VSE_WITH_STRIPS,
+    ),
     Case("vse", "vse_handler", "move_strip", {"strip_name": "ColorA", "channel": 5, "frame_start": 3}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "mute_strip", {"strip_name": "ColorA"}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "lock_strip", {"strip_name": "ColorA"}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "set_speed", {"strip_name": "ColorA", "speed_factor": 2.0}, VSE_WITH_STRIPS),
-    Case("vse", "vse_handler", "set_blend", {"strip_name": "ColorB", "blend_type": "ADD", "blend_alpha": 0.5}, VSE_WITH_STRIPS),
-    Case("vse", "vse_handler", "set_transform", {"strip_name": "ColorA", "position_x": 10, "position_y": 5}, VSE_WITH_STRIPS),
+    Case(
+        "vse",
+        "vse_handler",
+        "set_blend",
+        {"strip_name": "ColorB", "blend_type": "ADD", "blend_alpha": 0.5},
+        VSE_WITH_STRIPS,
+    ),
+    Case(
+        "vse",
+        "vse_handler",
+        "set_transform",
+        {"strip_name": "ColorA", "position_x": 10, "position_y": 5},
+        VSE_WITH_STRIPS,
+    ),
     Case("vse", "vse_handler", "get_timeline_info", {}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "clear_vse", {}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "add_movie", {"filepath": str(FIX_MP4), "strip_name": "Clip"}),
     Case("vse", "vse_handler", "add_sound", {"filepath": str(FIX_WAV), "strip_name": "Tone"}),
     Case("vse", "vse_handler", "add_image_sequence", {"directory": str(FIX_IMAGES), "frame_start": 1, "frame_end": 3}),
     Case("vse", "vse_handler", "add_scene", {"strip_name": "SceneStrip", "channel": 3}),
-    Case("vse", "vse_handler", "render_video", {"output_path": str(FIX_RENDER), "resolution_x": 64, "resolution_y": 64, "frame_end": 6}, VSE_WITH_STRIPS),
+    Case(
+        "vse",
+        "vse_handler",
+        "render_video",
+        {"output_path": str(FIX_RENDER), "resolution_x": 64, "resolution_y": 64, "frame_end": 6},
+        VSE_WITH_STRIPS,
+    ),
     # compositor (compositing_node_group in 5.x)
     Case("compositor", "compositor_handler", "enable_compositor", {}),
-    Case("compositor", "compositor_handler", "add_compositor_node", {"node_type": "CompositorNodeBlur", "node_name": "Blur"}),
+    Case(
+        "compositor",
+        "compositor_handler",
+        "add_compositor_node",
+        {"node_type": "CompositorNodeBlur", "node_name": "Blur"},
+    ),
     Case("compositor", "compositor_handler", "create_glow_effect", {}),
+    Case(
+        "compositor",
+        "compositor_handler",
+        "add_compositor_node",
+        {"node_type": "CompositorNodeMixRGB", "node_name": "Mix"},
+    ),
+    Case(
+        "compositor",
+        "compositor_handler",
+        "add_compositor_node",
+        {"node_type": "CompositorNodeMath", "node_name": "Math"},
+    ),
+    Case(
+        "compositor",
+        "compositor_handler",
+        "connect_compositor_nodes",
+        {"from_node": "RL", "from_socket": "Image", "to_node": "Blur", "to_socket": "Image"},
+        "import bpy\n_t = _mcp_comp_tree(bpy.context.scene)\n_t.nodes.new('CompositorNodeRLayers').name = 'RL'\n_t.nodes.new('CompositorNodeBlur').name = 'Blur'\n",
+    ),
     # rendering (EEVEE engine id and removed EEVEE props)
     Case("rendering", "rendering_handler", "set_render_engine", {"engine": "EEVEE"}),
     Case("rendering", "rendering_handler", "set_render_engine", {"engine": "CYCLES"}),
     Case("rendering", "rendering_handler", "setup_post_processing", {}),
     # grease pencil (GPv3 since 4.3)
     Case("grease_pencil", "grease_pencil_handler", "create_grease_pencil", {"name": "GP"}),
-    Case("grease_pencil", "grease_pencil_handler", "draw_grease_pencil_stroke", {"gp_object": "GP", "points": [[0, 0, 0], [1, 0, 0], [1, 1, 0]]}, GP_OBJECT),
+    Case(
+        "grease_pencil",
+        "grease_pencil_handler",
+        "draw_grease_pencil_stroke",
+        {"gp_object": "GP", "points": [[0, 0, 0], [1, 0, 0], [1, 1, 0]]},
+        GP_OBJECT,
+    ),
     Case("grease_pencil", "grease_pencil_handler", "list_gp_layers", {"gp_object": "GP"}, GP_OBJECT),
 ]
 
@@ -201,7 +283,11 @@ async def _run(cases: list[Case]) -> int:
         try:
             ret = await fn(**case.kwargs)
             ret_text = str(ret)
-            if ret_text.startswith("ERROR") or '"success": false' in ret_text.lower():
+            if (
+                ret_text.startswith("ERROR")
+                or '"success": false' in ret_text.lower()
+                or "'status': 'error'" in ret_text.lower()
+            ):
                 ret_err = ret_text
         except Exception as exc:
             ret_err = f"{type(exc).__name__}: {exc}"
