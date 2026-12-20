@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 RODIN_ENDPOINT = "https://api.hyper3d.com/api/v2/rodin"
 RODIN_STATUS_ENDPOINT = "https://api.hyper3d.com/api/v2/status"
 RODIN_DOWNLOAD_ENDPOINT = "https://api.hyper3d.com/api/v2/download"
-TRIPO_TASK_ENDPOINT = "https://api.tripo3d.ai/v2/openapi/task"
+TRIPO_BASE = "https://openapi.tripo3d.ai/v3"  # the v2 /openapi/task API is the old one
 
 
 class MeshBackend(StrEnum):
@@ -48,6 +48,10 @@ def _api_key(backend: MeshBackend) -> str | None:
         value = os.getenv(name, "").strip()
         if value:
             return value
+    if backend == MeshBackend.TRIPO:  # the key saved from the webapp Settings page
+        from blender_mcp.utils import tripo
+
+        return tripo.api_key()
     return None
 
 
@@ -145,13 +149,9 @@ async def _submit_tripo(api_key: str, prompt: str, output_format: str) -> Genera
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
-    body = {
-        "type": "text_to_model",
-        "prompt": prompt,
-        "model_version": "v3.1-20260211",
-    }
+    body = {"prompt": prompt[:1024], "model": "v3.1-20260211"}
     async with httpx.AsyncClient(timeout=120.0) as client:
-        response = await client.post(TRIPO_TASK_ENDPOINT, headers=headers, json=body)
+        response = await client.post(f"{TRIPO_BASE}/generation/text-to-model", headers=headers, json=body)
         response.raise_for_status()
         payload = response.json()
 
@@ -217,7 +217,7 @@ async def _poll_until_ready(
             if not job.local_path:
                 job.local_path = await _download_result(job, api_key)
             return job
-        if job.status in {"failed", "error", "cancelled"}:
+        if job.status in {"failed", "error", "cancelled", "banned", "expired"}:
             raise RuntimeError(f"Generation failed ({job.backend}): status={job.status}")
         await asyncio.sleep(interval)
         elapsed += interval
@@ -242,7 +242,7 @@ async def _refresh_status(job: GenerationJob, api_key: str) -> GenerationJob:
         return job
 
     if job.backend == MeshBackend.TRIPO:
-        url = f"{TRIPO_TASK_ENDPOINT}/{job.job_id}"
+        url = f"{TRIPO_BASE}/tasks/{job.job_id}"
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.get(url, headers=headers)
             response.raise_for_status()
@@ -251,7 +251,7 @@ async def _refresh_status(job: GenerationJob, api_key: str) -> GenerationJob:
         status = str(data.get("status") or "processing").lower()
         job.status = status
         output = data.get("output") or {}
-        model_url = output.get("model") or output.get("pbr_model") or output.get("base_model")
+        model_url = output.get("model_url") or output.get("model") or output.get("pbr_model")
         if model_url:
             job.download_url = str(model_url)
         job.raw = payload
@@ -289,7 +289,8 @@ async def _download_result(job: GenerationJob, api_key: str) -> str:
         raise RuntimeError(f"No download URL for job {job.job_id} ({job.backend})")
 
     async with httpx.AsyncClient(timeout=300.0, follow_redirects=True) as client:
-        response = await client.get(job.download_url, headers=headers)
+        # Tripo hands out signed URLs: an extra Authorization header is not theirs to see
+        response = await client.get(job.download_url, headers=None if job.backend == MeshBackend.TRIPO else headers)
         response.raise_for_status()
         content = response.content
 

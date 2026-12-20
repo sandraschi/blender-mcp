@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 from starlette.requests import Request
@@ -12,6 +13,8 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
 from blender_mcp.projects import depot, llm, prompt, runner, session, tour
+from blender_mcp.projects.stepper import call_tool, failed
+from blender_mcp.utils import tripo
 
 logger = logging.getLogger(__name__)
 
@@ -233,6 +236,56 @@ async def build_review(request: Request) -> Any:
     return await prompt.review((await _body(request)).get("llm") or {})
 
 
+async def tripo_key_get(request: Request) -> Any:
+    return tripo.key_status()
+
+
+async def tripo_key_put(request: Request) -> Any:
+    return tripo.save_key(str((await _body(request)).get("key") or ""))
+
+
+async def tripo_balance(request: Request) -> Any:
+    return await tripo.balance()
+
+
+async def tripo_library(request: Request) -> Any:
+    q = request.query_params
+    return await tripo.library(q.get("q", ""), int(q.get("days", "31") or 31))
+
+
+async def tripo_generate(request: Request) -> Any:
+    return await tripo.generate(str((await _body(request)).get("prompt") or ""))
+
+
+async def tripo_task(request: Request) -> Any:
+    return await tripo.task(request.path_params["task_id"])
+
+
+async def tripo_download(request: Request) -> Any:
+    return await tripo.download(request.path_params["task_id"])
+
+
+async def tripo_import(request: Request) -> Any:
+    """Into the open Blender window (downloads first if needed)."""
+    task_id = request.path_params["task_id"]
+    path = tripo.local_file(task_id, "model")
+    if path is None:
+        path = Path((await tripo.download(task_id))["path"])
+    fmt = path.suffix.lstrip(".").lower() or "glb"
+    result = await call_tool("blender_import", {"operation": f"import_{fmt}", "filepath": str(path)})
+    why = failed(result)
+    if why:
+        raise depot.DepotError(f"Import failed: {why}", 502)
+    return {"task_id": task_id, "path": str(path), "result": result}
+
+
+async def tripo_thumb(request: Request) -> Any:
+    path = tripo.local_file(request.path_params["task_id"], "thumb")
+    if path is None:
+        raise depot.DepotError("No local thumbnail.", 404)
+    return FileResponse(path)
+
+
 def routes() -> list[Route]:
     p = "/api/v1/projects"
     return [
@@ -265,4 +318,13 @@ def routes() -> list[Route]:
         Route("/api/v1/build/skip", _guard(build_skip), methods=["POST"]),
         Route("/api/v1/build/pause", _guard(build_pause), methods=["POST"]),
         Route("/api/v1/build/review", _guard(build_review), methods=["POST"]),
+        Route("/api/v1/tripo/key", _guard(tripo_key_get), methods=["GET"]),
+        Route("/api/v1/tripo/key", _guard(tripo_key_put), methods=["PUT"]),
+        Route("/api/v1/tripo/balance", _guard(tripo_balance), methods=["GET"]),
+        Route("/api/v1/tripo/library", _guard(tripo_library), methods=["GET"]),
+        Route("/api/v1/tripo/generate", _guard(tripo_generate), methods=["POST"]),
+        Route("/api/v1/tripo/tasks/{task_id}", _guard(tripo_task), methods=["GET"]),
+        Route("/api/v1/tripo/tasks/{task_id}/download", _guard(tripo_download), methods=["POST"]),
+        Route("/api/v1/tripo/tasks/{task_id}/import", _guard(tripo_import), methods=["POST"]),
+        Route("/api/v1/tripo/tasks/{task_id}/thumbnail", _guard(tripo_thumb), methods=["GET"]),
     ]
