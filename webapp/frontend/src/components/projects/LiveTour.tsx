@@ -1,4 +1,15 @@
-import { CheckCircle2, ChevronRight, Circle, Loader2, Play, Save, SkipForward, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Loader2,
+  Pause,
+  Play,
+  Save,
+  SkipForward,
+  XCircle,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, projectsApi, type TourState, tourApi } from "../../api/projects";
 
@@ -99,6 +110,17 @@ export default function LiveTour({ onNotify, onSaved }: Props) {
           </button>
           <button
             type="button"
+            disabled={working || !tour.prepared || tour.next === 0}
+            onClick={() => void act("back", tourApi.back)}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
+            title="Undo the last step in Blender"
+            data-testid="tour-back"
+          >
+            {busy === "back" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronLeft className="w-4 h-4" />}
+            Back
+          </button>
+          <button
+            type="button"
             disabled={working || !tour.prepared || tour.done}
             onClick={() => void act("step", tourApi.step)}
             className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
@@ -107,16 +129,28 @@ export default function LiveTour({ onNotify, onSaved }: Props) {
             {busy === "step" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronRight className="w-4 h-4" />}
             Next step
           </button>
-          <button
-            type="button"
-            disabled={working || !tour.prepared || tour.done}
-            onClick={() => void act("run", tourApi.run)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
-            data-testid="tour-run"
-          >
-            {tour.running ? <Loader2 className="w-4 h-4 animate-spin" /> : <SkipForward className="w-4 h-4" />}
-            Run the rest
-          </button>
+          {tour.running ? (
+            <button
+              type="button"
+              onClick={() => void act("pause", tourApi.pause)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md bg-amber-500/80 text-black hover:bg-amber-500"
+              title="Stop after the step in progress"
+              data-testid="tour-pause"
+            >
+              <Pause className="w-4 h-4" /> Pause
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={working || !tour.prepared || tour.done}
+              onClick={() => void act("run", tourApi.run)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
+              title="Run the remaining steps with a short pause between them"
+              data-testid="tour-run"
+            >
+              <SkipForward className="w-4 h-4" /> Run the rest
+            </button>
+          )}
           <button
             type="button"
             disabled={working || !tour.done}

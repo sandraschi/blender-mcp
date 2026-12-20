@@ -167,6 +167,14 @@ async def tour_run(request: Request) -> Any:
     return {**tour.snapshot(), "running": True}
 
 
+async def tour_back(request: Request) -> Any:
+    return await tour.back()
+
+
+async def tour_pause(request: Request) -> Any:
+    return tour.pause_run()
+
+
 def routes() -> list[Route]:
     p = "/api/v1/projects"
     return [
@@ -188,4 +196,6 @@ def routes() -> list[Route]:
         Route("/api/v1/tour/prepare", _guard(tour_prepare), methods=["POST"]),
         Route("/api/v1/tour/step", _guard(tour_step), methods=["POST"]),
         Route("/api/v1/tour/run", _guard(tour_run), methods=["POST"]),
+        Route("/api/v1/tour/back", _guard(tour_back), methods=["POST"]),
+        Route("/api/v1/tour/pause", _guard(tour_pause), methods=["POST"]),
     ]

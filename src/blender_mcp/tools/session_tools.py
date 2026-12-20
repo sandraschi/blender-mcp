@@ -6,7 +6,7 @@ Exposes a `blender_session` portmanteau tool that drives a live Blender window:
   no install step); while it runs, every other blender_* tool acts in it.
 - run_script / demo: run Python, or a named built-in demo script, in the window.
 - undo / redo: step through the window's undo history (one step per tool call).
-- tour_steps / tour_start / tour_step / tour_run: the hands-on tour, real tool
+- tour_steps / tour_start / tour_step / tour_run / tour_back: the hands-on tour, real tool
   calls one at a time in the window (same as the webapp's Live tour panel).
 """
 
@@ -31,6 +31,7 @@ _OPERATIONS = [
     "tour_start",
     "tour_step",
     "tour_run",
+    "tour_back",
 ]
 
 _HISTORY_CODE = """
@@ -77,7 +78,8 @@ def _register_session_tools() -> None:
         - undo / redo: one step back / forward in the window's history
         - tour_steps: list the hands-on tour steps (tool + arguments each)
         - tour_start: open the window if needed and give the tour an empty scene
-          (refused when the window has unsaved changes, unless force)
+        - tour_step: run the next tour step; tour_run: run all remaining steps;
+          tour_back: undo the last tour step in the window and step the tour back
         - tour_step: run the next tour step; tour_run: run all remaining steps
 
         Args:
@@ -153,6 +155,8 @@ def _register_session_tools() -> None:
                     "message": "Tour ready: empty scene in the window",
                     **(await tour.prepare(force)),
                 }
+            if operation == "tour_back":
+                return {"success": True, "message": "Stepped back one tour step", **(await tour.back())}
             if operation in ("tour_step", "tour_run"):
                 snap = await (tour.step() if operation == "tour_step" else tour.run_all())
                 last = snap["results"][-1] if snap["results"] else None

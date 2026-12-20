@@ -148,6 +148,8 @@ export const tourApi = {
   prepare: (force = false) => request<TourState>("/api/v1/tour/prepare", { method: "POST", body: json({ force }) }),
   step: () => request<TourState>("/api/v1/tour/step", { method: "POST" }),
   run: () => request<TourState>("/api/v1/tour/run", { method: "POST" }),
+  back: () => request<TourState>("/api/v1/tour/back", { method: "POST" }),
+  pause: () => request<TourState>("/api/v1/tour/pause", { method: "POST" }),
 };
 
 export const sessionApi = {

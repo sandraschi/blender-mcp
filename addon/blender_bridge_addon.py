@@ -191,10 +191,10 @@ def _handle_client(client: socket.socket):
                     continue
 
                 # Hand off to main thread via timer
+                _result_event.clear()  # before the handoff: a fast main thread must not have its result wiped
+                _result_data = None
                 _pending_task = {"code": code}
                 _pending_event.set()
-                _result_event.clear()
-                _result_data = None
 
                 # Wait for result (with timeout)
                 if _result_event.wait(timeout=180):
@@ -233,10 +233,10 @@ def _handle_client(client: socket.socket):
                 continue
 
             if cmd == "get_scene_info":
+                _result_event.clear()  # before the handoff: a fast main thread must not have its result wiped
+                _result_data = None
                 _pending_task = {"cmd": "get_scene_info"}
                 _pending_event.set()
-                _result_event.clear()
-                _result_data = None
                 if _result_event.wait(timeout=30):
                     _send_response(client, {"status": "success", "result": _result_data or {}})
                 else:
@@ -244,10 +244,10 @@ def _handle_client(client: socket.socket):
                 continue
 
             if cmd == "screenshot_viewport":
+                _result_event.clear()  # before the handoff: a fast main thread must not have its result wiped
+                _result_data = None
                 _pending_task = {"cmd": "screenshot_viewport", "params": params}
                 _pending_event.set()
-                _result_event.clear()
-                _result_data = None
                 if _result_event.wait(timeout=60):
                     _send_response(client, {"status": "success", "result": _result_data or {}})
                 else:

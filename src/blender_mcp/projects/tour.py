@@ -9,10 +9,14 @@ running, the executor routes each call into the window (see
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
+import uuid
 from typing import Any
 
 from blender_mcp.projects import depot, session
+
+logger = logging.getLogger(__name__)
 
 STEPS: list[dict[str, Any]] = [
     {
@@ -112,7 +116,7 @@ STEPS: list[dict[str, Any]] = [
     },
 ]
 
-_state: dict[str, Any] = {"prepared": False, "next": 0, "results": [], "running": False}
+_state: dict[str, Any] = {"prepared": False, "next": 0, "results": [], "running": False, "stop": False}
 _lock = asyncio.Lock()
 
 _RESET_CODE = """
@@ -122,9 +126,23 @@ if bpy.data.is_dirty and not {force!r}:
 else:
     def _mcp_tour_reset():
         bpy.ops.wm.read_homefile(use_empty=True)
+        bpy.app.driver_namespace["mcp_tour_reset"] = {token!r}  # survives the file load
         return None
     bpy.app.timers.register(_mcp_tour_reset, first_interval=0.2)
     print("SESSION_RESULT:" + json.dumps({{"reset": True}}))
+"""
+
+_RESET_DONE_CODE = """
+import json, bpy
+print("SESSION_RESULT:" + json.dumps({"token": bpy.app.driver_namespace.get("mcp_tour_reset")}))
+"""
+
+_UNDO_CODE = """
+import json, bpy
+_w = bpy.context.window_manager.windows[0]
+with bpy.context.temp_override(window=_w, screen=_w.screen):
+    bpy.ops.ed.undo()
+print("SESSION_RESULT:" + json.dumps({"undone": True}))
 """
 
 
@@ -157,7 +175,15 @@ async def prepare(force: bool = False) -> dict[str, Any]:
     started = await session.start()
     if not (await session.status())["bridge"]:
         raise depot.DepotError("Blender is still starting; try again in a few seconds.", status=409)
-    res = await asyncio.to_thread(session._bridge_exec, _RESET_CODE.format(force=force), 10)
+    # A window that just started answers ping before its main-thread timer runs code: retry briefly.
+    res = None
+    token = uuid.uuid4().hex
+    for _ in range(6):
+        res = await asyncio.to_thread(session._bridge_exec, _RESET_CODE.format(force=force, token=token), 10)
+        logger.info("tour reset attempt: %s", res)
+        if res and ("reset" in res or "dirty" in res):
+            break
+        await asyncio.sleep(2.0)
     if res and res.get("dirty"):
         raise depot.DepotError(
             f"Blender has unsaved changes in {res.get('file') or 'an unsaved scene'}. "
@@ -166,7 +192,14 @@ async def prepare(force: bool = False) -> dict[str, Any]:
         )
     if not res or not res.get("reset"):
         raise depot.DepotError(f"Blender did not reset the scene: {(res or {}).get('error')}", status=502)
-    await asyncio.sleep(1.0)  # read_homefile runs on the next timer tick
+    # read_homefile runs on a later timer tick: wait until it has, or step 1 races the reload.
+    for _ in range(40):
+        await asyncio.sleep(0.25)
+        done = await asyncio.to_thread(session._bridge_exec, _RESET_DONE_CODE, 5)
+        if done and done.get("token") == token:
+            break
+    else:
+        raise depot.DepotError("Blender did not finish resetting the scene; try again.", status=502)
     _state.update(prepared=True, next=0, results=[])
     return {"session": started.get("action"), **snapshot()}
 
@@ -217,15 +250,41 @@ async def step() -> dict[str, Any]:
 
 
 async def run_all(pause: float = 1.2) -> dict[str, Any]:
-    """Run the remaining steps with a pause between them, so each change can be seen."""
-    _state["running"] = True
+    """Run the remaining steps with a pause between them, so each change can be seen.
+
+    Stops after the current step when pause_run() is called, or at a failed step.
+    """
+    _state.update(running=True, stop=False)
     try:
-        while _state["next"] < len(STEPS):
+        while _state["next"] < len(STEPS) and not _state["stop"]:
             before = _state["next"]
             await step()
             if _state["next"] == before:  # failed: leave it for a retry
                 break
             await asyncio.sleep(pause)
     finally:
-        _state["running"] = False
+        _state.update(running=False, stop=False)
     return snapshot()
+
+
+def pause_run() -> dict[str, Any]:
+    """Ask a running run_all to stop after the step in progress."""
+    if _state["running"]:
+        _state["stop"] = True
+    return snapshot()
+
+
+async def back() -> dict[str, Any]:
+    """Undo the last completed step in Blender (each tool call is one undo step)."""
+    async with _lock:
+        if _state["running"]:
+            raise depot.DepotError("Pause the tour first.", status=409)
+        if not _state["prepared"] or _state["next"] == 0:
+            raise depot.DepotError("Nothing to step back from.", status=409)
+        res = await asyncio.to_thread(session._bridge_exec, _UNDO_CODE, 10)
+        if not res or not res.get("undone"):
+            raise depot.DepotError(f"Undo in Blender failed: {(res or {}).get('error', 'no window')}", status=502)
+        i = _state["next"] - 1
+        _state["next"] = i
+        _state["results"] = [r for r in _state["results"] if r["index"] < i]
+        return snapshot()
