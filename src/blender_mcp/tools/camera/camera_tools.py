@@ -108,6 +108,7 @@ def _register_camera_tools():
                     rotation=rotation_tuple,
                     lens=lens,
                     sensor_width=sensor_width,
+                    target_location=target_tuple,
                 )
 
             elif operation == "set_active_camera":

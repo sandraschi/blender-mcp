@@ -37,6 +37,7 @@ async def create_camera(
     clip_start: float = 0.1,
     clip_end: float = 100.0,
     sensor_fit: str = "AUTO",
+    target_location: tuple[float, float, float] | None = None,
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Create a camera in the scene.
@@ -77,6 +78,10 @@ def create_camera():
     cam_obj = bpy.data.objects.new('{name}', cam_data)
     cam_obj.location = {list(location)}
     cam_obj.rotation_euler = {list(rotation)}
+    target = {list(target_location) if target_location else None}
+    if target is not None:  # aim -Z at the target, Y up
+        from mathutils import Vector
+        cam_obj.rotation_euler = (Vector(target) - cam_obj.location).to_track_quat('-Z', 'Y').to_euler()
 
     # Link to scene
     bpy.context.collection.objects.link(cam_obj)
@@ -95,7 +100,7 @@ try:
         'camera_name': camera.name,
         'camera_type': '{camera_type}',
         'location': {list(location)},
-        'rotation': {list(rotation)},
+        'rotation': [round(a, 4) for a in camera.rotation_euler],
         'lens': {lens},
         'sensor_width': {sensor_width}
     }}

@@ -1247,7 +1247,7 @@ if hasattr(obj.data, 'polygons') and len(obj.material_slots) > 0:
     for poly in obj.data.polygons:
         poly.material_index = {material_index}
 
-print(f"SUCCESS: Assigned material '{{material_name}}' to object '{{object_name}}' at slot {{material_index}}")
+print(f"SUCCESS: Assigned material '{material_name}' to object '{object_name}' at slot {material_index}")
 """
     return script
 
@@ -1273,7 +1273,7 @@ if not obj:
 
 # Check if material slot exists
 if {material_index} >= len(obj.material_slots):
-    raise Exception(f"Material slot {{material_index}} does not exist")
+    raise Exception(f"Material slot {material_index} does not exist")
 
 # Clear the material slot
 obj.material_slots[{material_index}].material = None
@@ -1283,7 +1283,7 @@ if len(obj.material_slots) > 1:
     obj.active_material_index = {material_index}
     bpy.ops.object.material_slot_remove()
 
-print(f"SUCCESS: Removed material from slot {{material_index}} of object '{{object_name}}'")
+print(f"SUCCESS: Removed material from slot {material_index} of object '{object_name}'")
 """
     return script
 
@@ -1313,9 +1313,9 @@ for i, slot in enumerate(obj.material_slots):
     materials.append(f"Slot {{i}}: {{mat_name}}")
 
 if not materials:
-    print(f"Object '{{object_name}}' has no material assignments")
+    print(f"Object '{object_name}' has no material assignments")
 else:
-    print("Material assignments for object '{{object_name}}':")
+    print("Material assignments for object '{object_name}':")
     for mat in materials:
         print(f"  - {{mat}}")
 """

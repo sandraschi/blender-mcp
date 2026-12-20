@@ -202,9 +202,10 @@ async def create_plane(
 import bpy
 
 # Create plane
-bpy.ops.mesh.primitive_plane_add(location={location!r}, scale={scale!r})
+bpy.ops.mesh.primitive_plane_add(location={location!r})
 obj = bpy.context.active_object
 obj.name = {name!r}
+obj.scale = {scale!r}  # primitive_plane_add ignores its scale argument
 """
     await _executor.execute_script(script)
     logger.info(f"✅ Successfully created plane '{name}'")
