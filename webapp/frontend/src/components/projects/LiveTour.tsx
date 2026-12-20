@@ -1,17 +1,7 @@
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  Loader2,
-  Pause,
-  Play,
-  Save,
-  SkipForward,
-  XCircle,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Pause, Play, Save, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, projectsApi, type TourState, tourApi } from "../../api/projects";
+import StepList from "./StepList";
 
 interface Props {
   onNotify: (kind: "ok" | "error", text: string) => void;
@@ -84,7 +74,6 @@ export default function LiveTour({ onNotify, onSaved }: Props) {
 
   if (!tour) return null;
   const showSteps = stepsOpen || tour.prepared;
-  const resultFor = (i: number) => tour.results.find((r) => r.index === i);
   const working = busy !== null || tour.running;
 
   return (
@@ -194,42 +183,13 @@ export default function LiveTour({ onNotify, onSaved }: Props) {
           Show the {tour.steps.length} steps
         </button>
       ) : (
-        <ol className="grid gap-1.5 xl:grid-cols-2">
-          {tour.steps.map((s, i) => {
-            const r = resultFor(i);
-            const current = tour.prepared && i === tour.next && !tour.done;
-            return (
-              <li
-                key={s.title}
-                className={`rounded-md border px-3 py-2 text-sm ${current ? "border-primary bg-background" : "border-border/60"}`}
-                data-testid={`tour-step-${i}`}
-              >
-                <div className="flex items-center gap-2">
-                  {r?.ok ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  ) : r && !r.ok ? (
-                    <XCircle className="w-4 h-4 text-red-400 shrink-0" />
-                  ) : (
-                    <Circle className="w-4 h-4 text-muted-foreground shrink-0" />
-                  )}
-                  <span className="font-medium">
-                    {i + 1}. {s.title}
-                  </span>
-                  <code className="ml-auto text-xs text-muted-foreground">
-                    {s.tool}
-                    {typeof s.args.operation === "string" ? `.${s.args.operation}` : ""}
-                  </code>
-                  {r && <span className="text-xs text-muted-foreground">{r.ms} ms</span>}
-                </div>
-                <p className="text-muted-foreground mt-0.5">{s.say}</p>
-                {r && !r.ok && <p className="text-red-400 mt-1 break-words">{r.error}</p>}
-                {current && (
-                  <pre className="mt-1 text-xs bg-muted/40 rounded p-2 overflow-x-auto">{JSON.stringify(s.args)}</pre>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <StepList
+          steps={tour.steps}
+          results={tour.results}
+          next={tour.next}
+          prepared={tour.prepared}
+          testid="tour-step"
+        />
       )}
     </section>
   );

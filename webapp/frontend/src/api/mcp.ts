@@ -138,18 +138,6 @@ export async function sendChatMessage(message: string): Promise<
 }
 
 /**
- * Execute AI constructor command
- */
-export async function executeAICommand(prompt: string): Promise<
-  MCPResponse<{
-    result: string;
-    objects_created?: string[];
-  }>
-> {
-  return callTool("ai_constructor", { prompt });
-}
-
-/**
  * Get available materials
  */
 export async function getMaterials(): Promise<

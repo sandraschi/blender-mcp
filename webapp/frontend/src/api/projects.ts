@@ -152,6 +152,51 @@ export const tourApi = {
   pause: () => request<TourState>("/api/v1/tour/pause", { method: "POST" }),
 };
 
+/** The model the prompt builder uses; base_url without /v1 is fine. */
+export interface BuildLLM {
+  base_url: string;
+  model: string;
+  vision?: boolean;
+  api_key?: string;
+}
+
+export interface BuildModel {
+  id: string;
+  loaded: boolean;
+  vision: boolean;
+}
+
+export interface BuildModels {
+  default: (BuildLLM & { source: string; vision: boolean }) | null;
+  lmstudio: BuildModel[];
+  ollama: BuildModel[];
+  errors: string[];
+}
+
+export interface BuildState extends TourState {
+  prompt: string;
+  title: string;
+  model: (BuildLLM & { source: string }) | null;
+  notes: string[];
+  planning: boolean;
+  reviewing: boolean;
+}
+
+/** Prompt builder: a model plans real tool calls, stepped through in Blender (projects/prompt.py). */
+export const buildApi = {
+  get: () => request<BuildState>("/api/v1/build"),
+  models: () => request<BuildModels>("/api/v1/build/models"),
+  plan: (body: { prompt: string; keep_scene?: boolean; force?: boolean; llm?: BuildLLM | null }) =>
+    request<BuildState>("/api/v1/build/plan", { method: "POST", body: json(body) }),
+  step: () => request<BuildState>("/api/v1/build/step", { method: "POST" }),
+  run: () => request<BuildState>("/api/v1/build/run", { method: "POST" }),
+  back: () => request<BuildState>("/api/v1/build/back", { method: "POST" }),
+  skip: () => request<BuildState>("/api/v1/build/skip", { method: "POST" }),
+  pause: () => request<BuildState>("/api/v1/build/pause", { method: "POST" }),
+  review: (llm?: BuildLLM | null) =>
+    request<BuildState>("/api/v1/build/review", { method: "POST", body: json({ llm: llm ?? null }) }),
+};
+
 export const sessionApi = {
   status: () => request<SessionStatus>("/api/v1/blender/session"),
   start: () => request<SessionStatus & { action: string }>("/api/v1/blender/session/start", { method: "POST" }),
