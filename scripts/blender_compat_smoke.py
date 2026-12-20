@@ -4,7 +4,8 @@ Each case calls a handler coroutine. The handler builds its bpy script as
 usual; this harness intercepts ``BlenderExecutor.execute_script``, prepends the
 case's setup snippet (so stateful operations have something to act on in the
 fresh ``--factory-startup`` scene) and runs it for real. A case passes when
-Blender exits cleanly.
+Blender exits cleanly AND neither the handler result nor any line the script
+printed reports an error (``status: ERROR`` / ``success: False``).
 
 Usage:
     uv run python scripts/blender_compat_smoke.py --blender "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
@@ -14,8 +15,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
 import asyncio
 import importlib
+import json
 import os
 import struct
 import subprocess
@@ -442,17 +445,14 @@ async def _run(cases: list[Case]) -> int:
         ret_err = ""
         try:
             ret = await fn(**case.kwargs)
-            ret_text = str(ret)
-            if (
-                ret_text.startswith("ERROR")
-                or '"success": false' in ret_text.lower()
-                or "'status': 'error'" in ret_text.lower()
-            ):
-                ret_err = ret_text
+            ret_err = _reported_error(ret)
         except Exception as exc:
             ret_err = f"{type(exc).__name__}: {exc}"
         dt = time.perf_counter() - t0
         exec_failed = [e for e in executions if not e["ok"]]
+        if not ret_err:
+            # The handler may have swallowed the script's own error report: read raw stdout too
+            ret_err = next((err for e in executions if e["ok"] and (err := _reported_error(e["out"]))), "")
         ok = not ret_err and not exec_failed and executions
         expected = case.expect_error_on_5x or case.expect_error
         if expected:
@@ -468,6 +468,51 @@ async def _run(cases: list[Case]) -> int:
             print(f"FAIL {dt:5.1f}s {label}\n     {_tail(detail)}")
     print(f"\n{len(cases) - failures}/{len(cases)} passed")
     return 1 if failures else 0
+
+
+def _reported_error(value: Any) -> str:
+    """Return the first error a handler result or script printout reports, else "".
+
+    Generated scripts catch their own exceptions and print ``{'status': 'ERROR', ...}``,
+    so Blender still exits cleanly. Matching that text in ``str(result)`` is not enough:
+    repr escapes the quotes whenever the error message itself has one (BUG-103).
+    Walk the structure and parse each printed line instead.
+    """
+    if isinstance(value, dict):
+        status = str(value.get("status", "")).upper()
+        if status in ("ERROR", "FAILED", "FAILURE") or value.get("success") is False:
+            return str(value.get("error") or value.get("message") or value)
+        for v in value.values():
+            found = _reported_error(v)
+            if found:
+                return found
+    elif isinstance(value, list | tuple):
+        for v in value:
+            found = _reported_error(v)
+            if found:
+                return found
+    elif isinstance(value, str):
+        text = value.strip()
+        if text.startswith("ERROR"):
+            return text
+        for line in value.splitlines():
+            line = line.strip()
+            if line.startswith(("ERROR:", "Error:")):
+                # Plain-text failure report some scripts print instead of a dict
+                return line
+            if not (line.startswith("{") and line.endswith("}")):
+                continue
+            try:
+                parsed = ast.literal_eval(line)
+            except (ValueError, SyntaxError):
+                try:
+                    parsed = json.loads(line)
+                except ValueError:
+                    continue
+            found = _reported_error(parsed)
+            if found:
+                return found
+    return ""
 
 
 def _tail(text: str, lines: int = 6) -> str:
