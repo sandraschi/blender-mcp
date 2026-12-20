@@ -2,7 +2,7 @@
 
 Control Blender from Claude Desktop (or Cursor) via MCP.
 
-> **New here?** Read [docs/ONBOARDING.md](docs/ONBOARDING.md) first — two downloads,
+> **New here?** Read [docs/ONBOARDING.md](docs/ONBOARDING.md) first - two downloads,
 > one prompt, five minutes. The detail below is for when you need it.
 
 ## Downloads
@@ -12,7 +12,7 @@ Control Blender from Claude Desktop (or Cursor) via MCP.
 | **Desktop app** (`blender-mcp-*-setup.exe`, webapp + server; unsigned, so on the SmartScreen warning choose **More info > Run anyway**) | [Latest release](https://github.com/sandraschi/blender-mcp/releases/latest) | No - for the webapp |
 | **MCP server** (`blender-mcp-*.mcpb`) | [Latest release](https://github.com/sandraschi/blender-mcp/releases/latest) | Yes |
 | **Blender 4.2+** (tested 4.4, 5.3) | [blender.org/download](https://www.blender.org/download/) | Yes (for 3D tools) |
-| **Bridge addon** (`blender_bridge_addon.py`) | [Download from release](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) | No — live viewport only |
+| **Bridge addon** (`blender_bridge_addon.py`) | [Download from release](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) | No - live viewport only |
 
 ---
 
@@ -40,7 +40,7 @@ If Blender is missing, set `BLENDER_EXECUTABLE` ([Configuration](docs/CONFIGURAT
 
 ## Optional: Live Blender viewport (bridge addon)
 
-**Skip this section** if headless use is fine — most tools work without opening Blender's UI.
+**Skip this section** if headless use is fine - most tools work without opening Blender's UI.
 
 The bridge addon lets you **watch** the agent build in Blender and enables viewport screenshots via a live session.
 
@@ -63,9 +63,9 @@ Without the bridge, tools fall back to headless Blender execution (a fresh facto
 
 ## Other install methods
 
-### Option B — mcpb CLI
+### Option B - mcpb CLI
 
-Requires Node.js. `mcpb` is **not** on PyPI — `uvx mcpb` will fail.
+Requires Node.js. `mcpb` is **not** on PyPI - `uvx mcpb` will fail.
 
 ```powershell
 winget install OpenJS.NodeJS --accept-source-agreements --accept-package-agreements
@@ -75,7 +75,7 @@ npx @anthropic-ai/mcpb install https://github.com/sandraschi/blender-mcp
 
 Restart Claude Desktop after install completes.
 
-### Option C — Manual configuration
+### Option C - Manual configuration
 
 For running from a cloned repo (stdio MCP in Claude Desktop):
 
@@ -121,7 +121,7 @@ Restart Claude Desktop.
 **Windows note:** if `blender-mcp` is not on PATH outside uv, use `python -m blender_mcp.cli --stdio`
 as the args tail instead of `blender-mcp --stdio`.
 
-### Option D — Developer mode
+### Option D - Developer mode
 
 Contributors and webapp/dashboard users: clone, sync, and use `just` recipes.
 
@@ -155,7 +155,7 @@ Flags: `-Headless`, `-BackendOnly`, `-NoBrowser`. Requires Option D setup (`uv s
 
 ## Other MCP clients (Cursor, VS Code)
 
-Same invocation as Option C — stdio via `uv run blender-mcp --stdio` or
+Same invocation as Option C - stdio via `uv run blender-mcp --stdio` or
 `python -m blender_mcp.cli --stdio`.
 
 ---
@@ -177,7 +177,7 @@ Set path if auto-detection fails ([docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 $env:BLENDER_EXECUTABLE = "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe"
 ```
 
-### Optional — dev / alternate install paths
+### Optional - dev / alternate install paths
 
 | Tool | Required for | Install |
 |------|--------------|---------|
@@ -192,7 +192,7 @@ $env:BLENDER_EXECUTABLE = "C:\Program Files\Blender Foundation\Blender 5.1\blend
 
 > **Docker:** not required for normal install. Optional observability: [docs/DOCKER.md](docs/DOCKER.md) and [docs/MONITORING.md](docs/MONITORING.md).
 
-### Optional — LLM (script generation only)
+### Optional - LLM (script generation only)
 
 Script generation (`generate_blender_script`, Agent Lab) needs **one** inference path. Models are **never** bundled.
 
@@ -201,7 +201,7 @@ Script generation (`generate_blender_script`, Agent Lab) needs **one** inference
 | **Ollama** (local) | Normal PC | `winget install Ollama.Ollama` then `ollama pull llama3.2` |
 | **LM Studio** (local) | GUI model browser | [lmstudio.ai](https://lmstudio.ai/) |
 | **Cloud API** | Weak PC / no GPU | Webapp **Settings → LLM → Cloud** |
-| **vLLM** (advanced) | Homelab server | Base URL in Settings — [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
+| **vLLM** (advanced) | Homelab server | Base URL in Settings - [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
 
 MCP tools work without any LLM (direct mesh/material/scene ops). LLM is only for natural-language **script generation**.
 
@@ -224,12 +224,12 @@ uv run python -c "import blender_mcp; print('OK')"
 |---------|-----|
 | Server missing in Claude Desktop | Validate JSON at jsonlint.com; restart Claude Desktop |
 | `command not found: uv` | `winget install astral-sh.uv`; reopen terminal |
-| `uvx mcpb` fails | Expected — use Quick Start or `npx @anthropic-ai/mcpb` |
-| Blender not found | Set `BLENDER_EXECUTABLE` — [CONFIGURATION.md](docs/CONFIGURATION.md) |
+| `uvx mcpb` fails | Expected - use Quick Start or `npx @anthropic-ai/mcpb` |
+| Blender not found | Set `BLENDER_EXECUTABLE` - [CONFIGURATION.md](docs/CONFIGURATION.md) |
 | Script generation fails | Install Ollama **or** set cloud API in Settings → LLM → Cloud |
 | No local models listed | Start Ollama/LM Studio, or switch to Cloud provider in Settings |
 | Port 10848/10849 in use | Re-run `.\start.ps1` or stop the conflicting process |
-| `just` not found | Dev-only — `winget install Casey.Just` or use Quick Start |
+| `just` not found | Dev-only - `winget install Casey.Just` or use Quick Start |
 | Cannot find bridge addon | [Download from release](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) |
 
 Full diagnostics: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)

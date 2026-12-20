@@ -119,22 +119,22 @@
 ## [0.11.1] - 2026-08-17
 
 ### Changed
-- **Install docs:** README and INSTALL.md restructured — 2-minute quickstart with download links at top; prerequisites moved below install steps ([#4](https://github.com/sandraschi/blender-mcp/issues/4))
+- **Install docs:** README and INSTALL.md restructured - 2-minute quickstart with download links at top; prerequisites moved below install steps ([#4](https://github.com/sandraschi/blender-mcp/issues/4))
 - **Bridge addon:** canonical path is `addon/blender_bridge_addon.py`; bundled in `.mcpb` at `assets/addon/`; attached to GitHub Releases as `blender_bridge_addon.py`; `docs/blender_bridge_addon.py` kept in sync for older links
 
-## [0.11.0] — 2026-07-14
+## [0.11.0] - 2026-07-14
 
 ### Added
-- TCP socket bridge addon (`docs/blender_bridge_addon.py`) — replaces HTTP poll, bidirectional, Blender Addon Preferences for API keys
-- `BLENDER_HOST` / `BLENDER_BRIDGE_HOST` env var support — remote Blender connection
+- TCP socket bridge addon (`docs/blender_bridge_addon.py`) - replaces HTTP poll, bidirectional, Blender Addon Preferences for API keys
+- `BLENDER_HOST` / `BLENDER_BRIDGE_HOST` env var support - remote Blender connection
 - `backend.rs`: multi-layer `free_port()` (Stop-Process → taskkill → UAC → 240s poll) + stdout/stderr `watch_stream` threads
 - `build.ps1`: API_BASE port verification, frozen binary smoke test, ≥5 MB size gate
 - SOTA docstring sections (`## Return Format`, `## Examples`) on all 68 MCP tools
 - Tool annotations (`_READ_ONLY`/`_MUTATING`/`_DESTRUCTIVE`) on all `@app.tool` decorators
 - Prefab UI cards: `show_blender_status_app`, `show_tools_app`, `show_logs_app`
 - Chat page: localStorage persistence (100 msg cap), 4 personalities, export/clear buttons
-- Skills page (`/skills`) — sidebar listing + markdown viewer
-- `.opencode/skills/blender-mcp/SKILL.md` — opencode agent awareness
+- Skills page (`/skills`) - sidebar listing + markdown viewer
+- `.opencode/skills/blender-mcp/SKILL.md` - opencode agent awareness
 - `justfile`: `fmt` and `certify` recipes, removed duplicate imports
 
 ### Fixed
@@ -142,19 +142,19 @@
 - `llms.txt`: now references `llms-full.txt`, cleaned stale FastMCP/version refs
 - `glama.json`: added `version` field
 - `.gitignore`: added `native/gen/`
-- `# type: ignore` without error codes (4 instances) — added specific error codes
+- `# type: ignore` without error codes (4 instances) - added specific error codes
 - `pyproject.toml`: fixed malformed TOML after `[project.urls]` addition
 - Pre-existing Biome lint errors: 29 issues across 11 webapp files (a11y, useExhaustiveDeps, noExplicitAny, etc.)
 - `llms-full.txt`: removed `notepadpp_mcp` template artifact (100+ occurrences), updated FastMCP version refs
 - All 68 tool docstrings: added SOTA-compliant `## Return Format` + `## Examples` sections
 - Session context injection: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `.windsurfrules`, `.github/copilot-instructions.md`
-- CI workflow: `.github/workflows/ci.yml` — ruff, tsc, vite build on push/PR + nightly
-- `STATUS.md` / `TODO.md` — fleet compliance tracking
-- Vite `/api` proxy — routes API calls to backend port 10849
-- `color-scheme: dark` — on `body` and `select/input/textarea`
+- CI workflow: `.github/workflows/ci.yml` - ruff, tsc, vite build on push/PR + nightly
+- `STATUS.md` / `TODO.md` - fleet compliance tracking
+- Vite `/api` proxy - routes API calls to backend port 10849
+- `color-scheme: dark` - on `body` and `select/input/textarea`
 
 ### Fixed
-- CSS syntax error — extra `}` on line 60 broke Vite build
+- CSS syntax error - extra `}` on line 60 broke Vite build
 
 ### Fixed
 - Tauri build: resolved Rust crate conflict (brotli/alloc-no-stdlib)
@@ -162,7 +162,7 @@
 - Tauri build: fixed TypeScript errors (unused imports, useRef arg, import.meta.env)
 - Tauri CORS: allow_origins includes tauri://localhost for WebView access
 - LLM Discovery: Fixed `list_local_models` failing silently (returning empty descriptions `Ollama: `) on empty exception messages (e.g. `ConnectTimeout` / `ConnectError`). It now correctly falls back to showing the exception class name.
-- Build Pipeline: Replaced unicode em-dashes `—` with standard ASCII hyphens `-` in `native/build.ps1` to prevent encoding-related PowerShell compiler/parser errors.
+- Build Pipeline: Replaced unicode em-dashes `-` with standard ASCII hyphens `-` in `native/build.ps1` to prevent encoding-related PowerShell compiler/parser errors.
 - Build Pipeline: Refactored `Copy-Item` in `native/build.ps1` to use distinct variables and explicit parameter bindings, resolving PowerShell null parameter-binding bugs.
 - Process locking: Terminated running `blender_mcp_native.exe` processes during installer runs to release file locks on the installation directory and prevent NSIS setup write failures.
 
@@ -170,7 +170,7 @@
 - CUA-NSIS: just cua-nsis-test recipe, smoke script, config
 - CUA-NSIS: build.ps1 now copies NSIS installer to dist/
 - CUA-NSIS: 11-phase smoke test (install, launch, WebView OCR, diagnostics, uninstall)
-- CUA-NSIS: local certification — all 11 phases pass locally (2026-06-14)
+- CUA-NSIS: local certification - all 11 phases pass locally (2026-06-14)
 - Testing: Added unit tests in [test_llm_discovery.py](file:///D:/Dev/repos/blender-mcp/tests/test_llm_discovery.py) to cover `list_local_models` exception formatting and fallback logic under connection/timeout errors.
 
 # Changelog
@@ -183,7 +183,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.10.0] - 2026-05-28
 
 ### Added
-- **Phase 5 — Sculpting, telemetry, Docker** (see [docs/ROADMAP.md](docs/ROADMAP.md))
+- **Phase 5 - Sculpting, telemetry, Docker** (see [docs/ROADMAP.md](docs/ROADMAP.md))
   - **`blender_sculpt`**: enter/exit sculpt, set_brush, dynotopo, symmetrize, mask_clear, remesh_voxel, list_brushes
   - **Prometheus telemetry**: tool call counters/histograms, job gauge, `/metrics` + optional `PROMETHEUS_PORT`
   - **JSON logging** for Loki: `BLENDER_MCP_LOG_FORMAT=json`
@@ -199,7 +199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.9.1] - 2026-05-28
 
 ### Added
-- **Phase 4 — Measurement & polish** (see [docs/ROADMAP.md](docs/ROADMAP.md))
+- **Phase 4 - Measurement & polish** (see [docs/ROADMAP.md](docs/ROADMAP.md))
   - **`blender_validation`**: `validate_geometry`, `check_manifold` mesh audits (polycount, non-manifold, loose geometry)
   - **`blender_render`**: `set_engine`, `configure_layers`, `setup_post_processing` wired from `rendering_handler`
   - **`blender_batch`**: resize, convert, export batch ops
@@ -215,7 +215,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.9.0] - 2026-05-28
 
 ### Added
-- **Phase 3 — Generative & procedural** (see [docs/ROADMAP.md](docs/ROADMAP.md))
+- **Phase 3 - Generative & procedural** (see [docs/ROADMAP.md](docs/ROADMAP.md))
   - **`blender_ai_generate`**: Rodin (Hyper3D), Tripo, Hunyuan backends; generate + import into Blender
   - **`blender_geonodes`**: create_group, add_node, connect_nodes, assign_modifier, add_input, list_node_types
   - **`blender_vision_refine`**: capture, review_bundle (multi-angle + scene summary), apply_script refinement loop
@@ -225,7 +225,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.1] - 2026-05-28
 
 ### Added
-- **Phase 2 — Async jobs & mesh editing** (see [docs/ROADMAP.md](docs/ROADMAP.md))
+- **Phase 2 - Async jobs & mesh editing** (see [docs/ROADMAP.md](docs/ROADMAP.md))
   - **`blender_jobs`**: submit, status, list, cancel for long-running bpy scripts
   - **`blender_mesh` edit ops**: extrude, inset, bevel_modifier, subdivide, merge_vertices, delete_faces, join, separate_loose, triangulate
   - **`handlers/mesh_edit_handler.py`**: edit-mode ops via live session when bridge connected
@@ -234,7 +234,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-05-28
 
 ### Added
-- **Phase 1 — Agent vision & tool surface** (see [docs/ROADMAP.md](docs/ROADMAP.md), [docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md))
+- **Phase 1 - Agent vision & tool surface** (see [docs/ROADMAP.md](docs/ROADMAP.md), [docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md))
   - **`blender_runtime`**: live Blender session preferred over headless subprocess when bridge is connected
   - **`blender_render`**: `screenshot_viewport` (PNG path + base64), `render_multi_angle` for review loops
   - **`blender_shaders`**: create_material, create_node, connect_nodes, list_node_types
@@ -258,13 +258,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Strip Editing**: `delete_strip`, `cut_strip`, `trim_strip`, `move_strip`, `mute_strip`, `lock_strip`
   - **Properties**: `set_speed`, `set_blend`, `set_transform`
   - **Information**: `list_strips`, `get_timeline_info`
-  - **Output**: `render_video` — render VSE timeline to H264/MPEG4 with configurable resolution, FPS, codec, quality
+  - **Output**: `render_video` - render VSE timeline to H264/MPEG4 with configurable resolution, FPS, codec, quality
   - **Cleanup**: `clear_vse`
 - **VSE Handler** (`handlers/vse_handler.py`): 20 bpy script generators for headless Blender VSE operations
 - **VSE Exception** (`BlenderVSEError`): dedicated error type for video editing failures
 - **VSE Help**: new "Video Editing" category in the help system
-- **VSE Documentation**: `docs/blender/VSE_GUIDE.md` — complete usage guide
-- **Webapp — Video Editor Page** (`/video`): new sidebar tab for VSE strip management and rendering
+- **VSE Documentation**: `docs/blender/VSE_GUIDE.md` - complete usage guide
+- **Webapp - Video Editor Page** (`/video`): new sidebar tab for VSE strip management and rendering
 
 ## [0.6.1] - 2026-04-27
 
@@ -308,12 +308,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `addon_tools.py`: `list_installed` boolean filter logic fixed; deferred `import json` in enable/disable lifted to local aliases
 
 ### Removed
-- `server_fixed.py`, `server_fixed.bak` — broken old alternate entrypoints
-- `server_new.py` — obsolete FastMCP 2.10 stub
-- `update_imports.py` — one-shot migration script, no longer needed
+- `server_fixed.py`, `server_fixed.bak` - broken old alternate entrypoints
+- `server_new.py` - obsolete FastMCP 2.10 stub
+- `update_imports.py` - one-shot migration script, no longer needed
 
 ### Added
-- `tests/conftest.py` — shared fixtures: session event loop, autouse env vars, mock executor factory, mock ctx, temp repo dir with auto-patching
+- `tests/conftest.py` - shared fixtures: session event loop, autouse env vars, mock executor factory, mock ctx, temp repo dir with auto-patching
 - `__init__.py` version: `0.4.1`
 
 ## [0.4.3] - 2026-03-29
@@ -332,9 +332,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `garden`: garden with fence scene + sun/fill lighting + camera
   - `house_interior`: open-front house shell + sofa + bookshelf + lighting
 - **Additional scripts**:
-  - `data/scripts/houses.json`: `basic_house` — four-wall house with pitched roof, chimney, door, windows, brick + tile materials
-  - `data/scripts/nature.json`: `driver_training_layout` — 50×40 tarmac range with kerbs, lane markings, roundabout, cones; `garden_with_fence` — lawn, picket fence with gate, flower beds, path slabs, bench
-- **Fixed `status_tools.py`**: rewritten with correct control flow — the original had `if operation == "status": status_parts = []` followed by body code that ran regardless of branch (classic Python fall-through in if/elif chains without returns). All four operations now properly isolated.
+  - `data/scripts/houses.json`: `basic_house` - four-wall house with pitched roof, chimney, door, windows, brick + tile materials
+  - `data/scripts/nature.json`: `driver_training_layout` - 50×40 tarmac range with kerbs, lane markings, roundabout, cones; `garden_with_fence` - lawn, picket fence with gate, flower beds, path slabs, bench
+- **Fixed `status_tools.py`**: rewritten with correct control flow - the original had `if operation == "status": status_parts = []` followed by body code that ran regardless of branch (classic Python fall-through in if/elif chains without returns). All four operations now properly isolated.
 - **Tests**: `tests/test_session_tools.py` (15 tests: status/start/stop/run_script/demo/unknown), `tests/test_status_tools.py` (10 tests: json format, text format, no fall-through, system_info, health_check, monitor, unknown)
 
 ### Changed
@@ -356,17 +356,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - POSTs results back to `/api/v1/blender/result`
   - Properties panel in Properties > Scene > Blender MCP Bridge
 - **Session bridge HTTP endpoints** on the MCP server:
-  - `POST /api/v1/blender/exec` — queue a script for the bridge
-  - `GET /api/v1/blender/pending` — bridge polls this
-  - `POST /api/v1/blender/result` — bridge posts execution result here
+  - `POST /api/v1/blender/exec` - queue a script for the bridge
+  - `GET /api/v1/blender/pending` - bridge polls this
+  - `POST /api/v1/blender/result` - bridge posts execution result here
 - **`_exec_in_blender_session()`** async helper in `app.py`: queues a task, waits up to 30 s for result
 - **`_session_tasks`** in-process task queue (no external dependencies)
-- **`data/scripts/` path resolution** in `_load_script_collection`: reads from `data/scripts/{category}.json` relative to `app.py`; falls back to empty list — no mock data remains
+- **`data/scripts/` path resolution** in `_load_script_collection`: reads from `data/scripts/{category}.json` relative to `app.py`; falls back to empty list - no mock data remains
 - **`/tool` endpoint docstring** documents the Script Editor one-liner for calling MCP tools from Blender without the addon
 
 ### Fixed
 
-- **`manage_object_construction` — `modify` operation unreachable**: stray `return construct_result` before `elif operation == "modify":` made the entire modify branch dead code
+- **`manage_object_construction` - `modify` operation unreachable**: stray `return construct_result` before `elif operation == "modify":` made the entire modify branch dead code
 - **`_save_object` session bridge integration**: now tries `_exec_in_blender_session()` first; only falls back to executor + placeholder if bridge not connected; `session_required` flag set correctly based on actual execution path
 - **`data/secrets/jwt_secret.txt` exposed**: deleted plaintext secret; `data/secrets/` and `*.bak` added to `.gitignore`
 
@@ -402,15 +402,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Both write actual files to a temp directory and return real paths
 - **Real `_get_asset_from_repository`**: reads `metadata.json` from disk; returns actual polygon count and material list from stored `obj_info`
 - **Real `_find_construction_script`**: searches repository index JSON for stored construction script; returns `None` honestly if absent
-- **Webapp — Repository page** (`/repository`): browse, search, save, load objects from the repository
-- **Webapp — Addon Manager page** (`/addons`): search, install, enable/disable Blender addons; WorldLabs splat workflow guide
+- **Webapp - Repository page** (`/repository`): browse, search, save, load objects from the repository
+- **Webapp - Addon Manager page** (`/addons`): search, install, enable/disable Blender addons; WorldLabs splat workflow guide
 - **Updated `mcp.ts`**: added `repositoryList`, `repositorySave`, `repositoryLoad`, `repositorySearch`, `addonManage`, `splatWorldlabs` API helpers
 
 ### Fixed
 
-- **`download_tools.py`**: replaced blocking synchronous `requests.get()` with async `httpx.AsyncClient` + streaming — no more event loop blocking on downloads
+- **`download_tools.py`**: replaced blocking synchronous `requests.get()` with async `httpx.AsyncClient` + streaming - no more event loop blocking on downloads
 - **`splatting_handler.py`**: removed top-level `import bpy` that crashed the MCP server process on startup; all handlers now use executor subprocess pattern
-- **`construct_tools.py`**: fixed `_execute_construction_script` calling nonexistent `execute_blender_script(timeout_seconds=..., max_memory_mb=...)` — corrected to `get_blender_executor().execute_script(timeout=120)`
+- **`construct_tools.py`**: fixed `_execute_construction_script` calling nonexistent `execute_blender_script(timeout_seconds=..., max_memory_mb=...)` - corrected to `get_blender_executor().execute_script(timeout=120)`
 - **`repository_tools.py`**: replaced all 9 stub/mock helpers with real implementations
 - **`pyproject.toml`**: removed `black`, `flake8`, `isort`, `mypy`, `pytest`, `pytest-cov`, `ruff`, `pre-commit` from runtime dependencies (were incorrectly in `[project.dependencies]`)
 - **`pyproject.toml`**: bumped `fastmcp>=3.1.1` (fixes CodeMode BM25 tool discovery broken by `pydantic-monty` 0.0.8)
@@ -466,7 +466,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 1. Update version in `src/blender_mcp/__init__.py`
 2. Update `CHANGELOG.md`
-3. Create pull request — CI/CD handles the rest
+3. Create pull request - CI/CD handles the rest
 
 ### Version Types
 - **PATCH** (`0.0.X`): Bug fixes, small improvements

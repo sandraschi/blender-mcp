@@ -1,4 +1,4 @@
-# blender-mcp — Status
+# blender-mcp - Status
 
 **Version:** 0.12.0 released (2026-12-20) + unreleased work on main
 **Updated:** 2026-12-20

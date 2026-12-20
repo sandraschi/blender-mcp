@@ -1,4 +1,4 @@
-# Blender MCP — AI-Powered Blender Automation
+# Blender MCP - AI-Powered Blender Automation
 
 Control Blender with natural language through MCP. Tell Claude to create a steampunk robot
 with glowing eyes and watch it build in Blender.
@@ -17,7 +17,7 @@ with glowing eyes and watch it build in Blender.
 | [**blender-mcp-*-setup.exe**](https://github.com/sandraschi/blender-mcp/releases/latest) | Desktop app: webapp (Projects, Start Blender) + server in one install. Unsigned: on the SmartScreen warning choose **More info > Run anyway** |
 | [**blender-mcp-*.mcpb**](https://github.com/sandraschi/blender-mcp/releases/latest) | MCP server for Claude Desktop |
 | [**Blender**](https://www.blender.org/download/) | 3D app (install separately, never bundled) |
-| [**blender_bridge_addon.py**](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) *(optional)* | Live viewport only — skip for headless use |
+| [**blender_bridge_addon.py**](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) *(optional)* | Live viewport only - skip for headless use |
 
 **Claude Desktop one-liner** (downloads + runs the installer from the latest release):
 
@@ -46,9 +46,9 @@ Other MCP clients (manual config via uvx):
 3. Install [Blender](https://www.blender.org/download/) if you have not already
 4. Restart Claude Desktop and try: *Create a red cube on a gray floor with a sun lamp.*
 
-That is enough for most tools — the server runs Blender headless in the background.
+That is enough for most tools - the server runs Blender headless in the background.
 
-**Optional — live viewport:** install the [bridge addon](addon/blender_bridge_addon.py) in Blender to watch the scene update while you chat. See [INSTALL.md](INSTALL.md#optional-live-blender-viewport-bridge-addon).
+**Optional - live viewport:** install the [bridge addon](addon/blender_bridge_addon.py) in Blender to watch the scene update while you chat. See [INSTALL.md](INSTALL.md#optional-live-blender-viewport-bridge-addon).
 
 Other install methods (npx mcpb, manual config, developer setup): **[INSTALL.md](INSTALL.md)**
 
@@ -61,7 +61,7 @@ Other install methods (npx mcpb, manual config, developer setup): **[INSTALL.md]
 | **Per-tool override** | `prefer_session=False` | Batch jobs force headless even if bridge is connected |
 | **Global override** | `BLENDER_MCP_LIVE_SESSION=0` | Never use an open window (the smoke and probe scripts set this) |
 
-**You do not need to open Blender's UI** for most MCP tools — the server spawns headless Blender automatically and falls back from live session when no bridge is connected.
+**You do not need to open Blender's UI** for most MCP tools - the server spawns headless Blender automatically and falls back from live session when no bridge is connected.
 
 While a bridged window is open (`blender_session` start, or **Start Blender** / **Open in Blender** in the webapp), every tool runs in it: you see each change, state carries over from call to call, and each call is one undo step (Ctrl+Z, or `blender_session` undo). Headless runs start from a factory scene each time, so they suit one-shot jobs (build, export, render), not step-by-step editing.
 
@@ -69,7 +69,7 @@ While a bridged window is open (`blender_session` start, or **Start Blender** / 
 
 Install [Blender](https://www.blender.org/download/) separately; it is never bundled. Override path with `BLENDER_EXECUTABLE`.
 
-> **Watch or batch** — Most tools run headless. Use `blender_session` start + the bridge addon only if you want the viewport to update live. See [INSTALL.md](INSTALL.md#optional-live-blender-viewport-bridge-addon).
+> **Watch or batch** - Most tools run headless. Use `blender_session` start + the bridge addon only if you want the viewport to update live. See [INSTALL.md](INSTALL.md#optional-live-blender-viewport-bridge-addon).
 
 ## Hands-in / Hands-out
 
@@ -79,10 +79,10 @@ Install [Blender](https://www.blender.org/download/) separately; it is never bun
 | **Hands-in** | `.blend`, image refs, mesh files | Webapp upload or tool params |
 | **Hands-in** | Rodin / Tripo / Hunyuan mesh URLs | `blender_ai_generate` and related tools |
 | **Hands-in** | Inline `bpy` scripts | `blender_script_execute`, handler-backed tools |
-| **Hands-out** | `.glb`, `.gltf`, `.fbx`, `.obj`, `.usd` | `blender_export` — **headless** |
-| **Hands-out** | `.vrm`, VRChat-ready avatars | Export + validation pipeline — **headless** |
-| **Hands-out** | `.blend` (saved scene) | After agent edit session — headless or live bridge |
-| **Hands-out** | Viewport PNG, MP4 (VSE), Gaussian splats | `blender_render`, `blender_vse`, splat tools — **headless** |
+| **Hands-out** | `.glb`, `.gltf`, `.fbx`, `.obj`, `.usd` | `blender_export` - **headless** |
+| **Hands-out** | `.vrm`, VRChat-ready avatars | Export + validation pipeline - **headless** |
+| **Hands-out** | `.blend` (saved scene) | After agent edit session - headless or live bridge |
+| **Hands-out** | Viewport PNG, MP4 (VSE), Gaussian splats | `blender_render`, `blender_vse`, splat tools - **headless** |
 
 ## Fleet Crossconnects (Companions)
 
@@ -99,12 +99,12 @@ Install [Blender](https://www.blender.org/download/) separately; it is never bun
 
 ## Features
 
-- **Natural-language 3D creation** — scenes, meshes, materials, lighting, animation
-- **Live GUI bridge** — watch the agent build in Blender while you chat
-- **48+ MCP tools** — mesh edit, sculpt, geonodes, compositor, VSE, export (GLB, VRM, VRChat, Unity)
-- **Generative AI hooks** — Rodin/Tripo/Hunyuan mesh generation and vision refine
-- **Webapp dashboard** — scene explorer, agent lab, materials, mesh/splat pipeline
-- **Fleet-ready** — FastMCP 3.2, `.mcpb` packaging, Prometheus metrics, optional Docker
+- **Natural-language 3D creation** - scenes, meshes, materials, lighting, animation
+- **Live GUI bridge** - watch the agent build in Blender while you chat
+- **48+ MCP tools** - mesh edit, sculpt, geonodes, compositor, VSE, export (GLB, VRM, VRChat, Unity)
+- **Generative AI hooks** - Rodin/Tripo/Hunyuan mesh generation and vision refine
+- **Webapp dashboard** - scene explorer, agent lab, materials, mesh/splat pipeline
+- **Fleet-ready** - FastMCP 3.2, `.mcpb` packaging, Prometheus metrics, optional Docker
 
 ## What You Can Do
 
@@ -134,7 +134,7 @@ Extended guides: [docs/DOCUMENTATION_INDEX.md](docs/DOCUMENTATION_INDEX.md)
 
 ## Webapp and Native App
 
-**Dashboard** (optional): `.\start.ps1` → http://localhost:10848 — see [INSTALL.md](INSTALL.md#webapp-dashboard-optional).
+**Dashboard** (optional): `.\start.ps1` → http://localhost:10848 - see [INSTALL.md](INSTALL.md#webapp-dashboard-optional).
 
 **Desktop app** (webapp + server, about 34 MB, no Python needed): download `blender-mcp-<version>-setup.exe` from [Releases](https://github.com/sandraschi/blender-mcp/releases/latest). It is unsigned: on the SmartScreen warning choose **More info > Run anyway**. Building it yourself: see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -142,10 +142,10 @@ Extended guides: [docs/DOCUMENTATION_INDEX.md](docs/DOCUMENTATION_INDEX.md)
 
 - **Claude Desktop** (or any MCP client for manual config)
 - **Blender 4.2+** (smoke-tested on 4.4 and 5.3; Grease Pencil tools need 4.3+; API renames such as the 5.1 VSE strip handles `frame_final_start/end` -> `left_handle/right_handle`, whose old names go in 6.0, are bridged in `utils/bpy_compat.py`) - installed separately, never bundled; the newest installed version is found automatically, override with `BLENDER_EXECUTABLE`
-- **LLM (optional)** — Ollama, LM Studio, or cloud API for script generation; see [INSTALL.md](INSTALL.md)
+- **LLM (optional)** - Ollama, LM Studio, or cloud API for script generation; see [INSTALL.md](INSTALL.md)
 - **OS:** Windows, macOS, Linux
-- **Python 3.12+** — only for Options C/D (clone-from-source)
+- **Python 3.12+** - only for Options C/D (clone-from-source)
 
 ## License
 
-MIT — [FlowEngineer sandraschi](https://github.com/sandraschi). Free for personal and commercial use.
+MIT - [FlowEngineer sandraschi](https://github.com/sandraschi). Free for personal and commercial use.
