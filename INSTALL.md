@@ -10,7 +10,7 @@ Control Blender from Claude Desktop (or Cursor) via MCP.
 | Artifact | Link | Required? |
 |----------|------|-----------|
 | **MCP server** (`blender-mcp-*.mcpb`) | [Latest release](https://github.com/sandraschi/blender-mcp/releases/latest) | Yes |
-| **Blender 3.0+** | [blender.org/download](https://www.blender.org/download/) | Yes (for 3D tools) |
+| **Blender 4.2+** (tested 4.4, 5.3) | [blender.org/download](https://www.blender.org/download/) | Yes (for 3D tools) |
 | **Bridge addon** (`blender_bridge_addon.py`) | [Download from release](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) | No — live viewport only |
 
 ---
@@ -162,7 +162,7 @@ Same invocation as Option C — stdio via `uv run blender-mcp --stdio` or
 | Tool | Purpose | Install |
 |------|---------|---------|
 | **Claude Desktop** (or MCP client) | Host app | [claude.ai/download](https://claude.ai/download) |
-| **Blender 3.0+** | Mesh, materials, render, export | [blender.org/download](https://www.blender.org/download/) |
+| **Blender 4.2+** (tested 4.4, 5.3) | Mesh, materials, render, export | [blender.org/download](https://www.blender.org/download/) |
 
 Blender is **never bundled** in `.mcpb`, Tauri installer, or release assets.
 

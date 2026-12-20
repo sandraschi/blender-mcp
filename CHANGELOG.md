@@ -1,5 +1,41 @@
 ## [Unreleased]
 
+### Added
+- **Blender 5.x support.** Smoke-tested against real Blender 5.3.1 and 4.4.0 with
+  `scripts/blender_compat_smoke.py`, which runs the actual handler functions headless
+  (104 cases on 5.3, 103 on 4.4: animation, lighting, VSE, compositor, rendering, materials, import/export,
+  grease pencil, furniture). Failing scripts are saved for a full-traceback rerun.
+- `utils/bpy_compat.py`: a prelude prepended to every generated script (all three transports)
+  with version shims for VSE strips, effect strips, layered-action F-curves, the 5.x
+  node-group compositor, removed render settings (reported as `skipped_settings`), video
+  output media type and the EEVEE engine id.
+- Blender discovery globs every `Blender Foundation\Blender*` install, newest first,
+  instead of a fixed 4.x list.
+
+### Fixed
+- `blender_furniture` failed on every call (undeclared loguru import, four handlers that
+  did not exist, the rest running bpy in the server against a mock). Rebuilt on
+  `blender_side/furniture_build.py`, which runs inside Blender: 29 types across table,
+  chair, stool, sofa, bed, cabinet, desk and shelf, 14 styles, 15 materials, and
+  `create_room` (walls with door and windows, floor, ceiling). Results report the
+  bounding box Blender measured; `dimensions` defaults to the type's real-world size.
+- Grease Pencil tools rewritten on the GPv3 API (4.3+, the only one in 5.x); all were dead.
+  `interpolate_gp_frames` now really creates in-between frames (it only reported counts).
+- VSE handler rewritten on the strip data API (sequencer operators fail headless; 5.x
+  renamed `sequences` to `strips`); several scripts did not compile.
+- Compositor on 5.x (`compositing_node_group`, no Composite node, glare inputs as sockets,
+  removed MixRGB/Math/MapRange node ids mapped to their replacements).
+- Material tools: Principled BSDF 4.0 socket names; all seven `create_*_material` tools
+  failed before reaching Blender.
+- Import/export: `wm.obj/stl/ply_*` operators (legacy ones removed in 4.x); COLLADA, removed
+  in 5.0, now fails with a message saying so.
+- Rendering: `configure_render_layers` KeyError, `render_preview`/`render_turntable`
+  SyntaxError, f-strings that Python 3.11 (Blender 4.4) rejects.
+- In-Blender scripts called `logger` (NameError) and emitted lowercase `true`/`false`.
+
+### Changed
+- Docs: minimum Blender is 4.2 (was stated as 3.0, which the code never supported).
+
 ## [0.11.2] - 2026-12-14
 
 ### Security

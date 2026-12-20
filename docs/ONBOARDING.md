@@ -6,7 +6,7 @@ You need exactly two things. Everything else is optional.
 
 1. **MCP server** (`blender-mcp-*.mcpb`) — [Latest release](https://github.com/sandraschi/blender-mcp/releases/latest).
    Drag it into **Claude Desktop** (Settings → MCP Servers → Install from file).
-2. **Blender 3.0+** — [blender.org/download](https://www.blender.org/download/).
+2. **Blender 4.2+** (tested on 4.4 and 5.3) - [blender.org/download](https://www.blender.org/download/).
    Installed separately, never bundled. Tell the server where it is with
    `BLENDER_EXECUTABLE` only if it is not on PATH (see [CONFIGURATION](CONFIGURATION.md)).
 

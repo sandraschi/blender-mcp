@@ -138,17 +138,27 @@ Basic mesh creation and manipulation.
 - `scale` (List[float]): [x, y, z] scale
 
 #### `blender_furniture`
-Pre-built furniture objects.
+Parametric furniture and rooms, built inside Blender (`blender_side/furniture_build.py`).
 
-**Operations:**
-- `create_sofa`, `create_chair`, `create_table`, `create_bed`, `create_cabinet`
-- `create_desk`, `create_shelf`, `create_stool`
+**Operations and types** (the type goes in `<kind>_type`, e.g. `table_type`):
+- `create_table`: dining, coffee, side, console
+- `create_chair`: dining, armchair, office
+- `create_stool`: bar, counter, step
+- `create_sofa`: loveseat, three_seater, sectional
+- `create_bed`: single, double, queen, king, bunk (width/depth = mattress size)
+- `create_cabinet`: kitchen, wardrobe, bathroom, storage
+- `create_desk`: office, writing, standing, corner
+- `create_shelf`: bookshelf, wall, cube
+- `create_room`: `room_type`, `length`, `width`, `height`, `wall_thickness`, `has_windows`, `window_count`, `has_door`
 
 **Parameters:**
-- `name` (str, required): Object name
-- `position` (List[float]): Placement position
-- `rotation` (float): Rotation in degrees
-- `scale` (float): Size multiplier
+- `name` (str): Object name; an existing object with this name is replaced
+- `style` (str): modern, contemporary, minimalist, scandinavian, mid_century, classic, traditional, vintage, bohemian, coastal, rustic, farmhouse, industrial, luxury
+- `dimensions` (List[float]): [width, depth, height] in metres; omit for the type's default size
+- `location` (List[float]): Floor-centre position
+- `material` (str): wood, oak, walnut, pine, metal, black_metal, gold, fabric, linen, leather, glass, plastic, stone, tile, paint
+
+Returns a dict with `status`, `object`, `measured` (bounding box from Blender), `parts`, `vertices`, `faces`; rooms return `collection` and `objects`.
 
 ### Materials and Texturing
 

@@ -135,7 +135,7 @@ Extended guides: [docs/DOCUMENTATION_INDEX.md](docs/DOCUMENTATION_INDEX.md)
 ## Requirements
 
 - **Claude Desktop** (or any MCP client for manual config)
-- **Blender 3.0+** — installed separately, never bundled; override with `BLENDER_EXECUTABLE`
+- **Blender 4.2+** (smoke-tested on 4.4 and 5.3; Grease Pencil tools need 4.3+) - installed separately, never bundled; the newest installed version is found automatically, override with `BLENDER_EXECUTABLE`
 - **LLM (optional)** — Ollama, LM Studio, or cloud API for script generation; see [INSTALL.md](INSTALL.md)
 - **OS:** Windows, macOS, Linux
 - **Python 3.12+** — only for Options C/D (clone-from-source)
