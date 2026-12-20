@@ -57,7 +57,7 @@ def _register_llm_tools():
         models = {"ollama": [], "lm_studio": [], "errors": []}
         try:
             async with httpx.AsyncClient() as client:
-                response = await client.get("http://localhost:11434/api/tags", timeout=2.0)
+                response = await client.get("http://127.0.0.1:11434/api/tags", timeout=2.0)
                 if response.status_code == 200:
                     data = response.json()
                     models["ollama"] = [m["name"] for m in data.get("models", [])]
@@ -67,7 +67,7 @@ def _register_llm_tools():
             models["errors"].append(f"Ollama: {err_msg}")
         try:
             async with httpx.AsyncClient() as client:
-                response = await client.get("http://localhost:1234/v1/models", timeout=2.0)
+                response = await client.get("http://127.0.0.1:1234/v1/models", timeout=2.0)
                 if response.status_code == 200:
                     data = response.json()
                     models["lm_studio"] = [m["id"] for m in data.get("data", [])]

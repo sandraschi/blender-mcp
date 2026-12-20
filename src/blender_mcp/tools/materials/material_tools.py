@@ -151,7 +151,6 @@ def _register_material_tools():
                 return await create_wood_material(
                     name=name,
                     wood_type=wood_type,
-                    base_color=color_tuple,
                     roughness=roughness,
                     grain_scale=grain_scale,
                 )
@@ -159,7 +158,7 @@ def _register_material_tools():
                 return await create_glass_material(
                     name=name,
                     glass_type=glass_type,
-                    base_color=color_tuple,
+                    color=color_tuple,
                     transmission=transmission,
                     roughness=roughness,
                     ior=ior,
