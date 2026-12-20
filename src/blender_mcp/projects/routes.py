@@ -11,7 +11,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from blender_mcp.projects import depot, runner, session, tour
+from blender_mcp.projects import depot, llm, prompt, runner, session, tour
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +175,64 @@ async def tour_pause(request: Request) -> Any:
     return tour.pause_run()
 
 
+_build_task: asyncio.Task | None = None
+
+
+async def build_get(request: Request) -> Any:
+    return prompt.snapshot()
+
+
+async def build_models(request: Request) -> Any:
+    """Models the webapp can offer, and the one the builder would use with no choice made."""
+    try:
+        default = (await llm.resolve({})).public()
+    except depot.DepotError:
+        default = None
+    return {"default": default, **(await llm.available())}
+
+
+async def build_plan(request: Request) -> Any:
+    b = await _body(request)
+    return await prompt.plan(
+        str(b.get("prompt", "")), b.get("llm") or {}, keep_scene=bool(b.get("keep_scene")), force=bool(b.get("force"))
+    )
+
+
+async def build_step(request: Request) -> Any:
+    return await prompt.BUILD.step()
+
+
+async def build_run(request: Request) -> Any:
+    """Start the remaining steps in the background; poll GET /api/v1/build to follow."""
+    global _build_task
+    if _build_task and not _build_task.done():
+        raise depot.DepotError("The build is already running.", status=409)
+    if not prompt.BUILD.state["prepared"] or not prompt.BUILD.steps:
+        raise depot.DepotError("Plan a build first.", status=409)
+    _build_task = asyncio.create_task(prompt.BUILD.run_all())
+    await asyncio.sleep(0)
+    return {**prompt.snapshot(), "running": True}
+
+
+async def build_back(request: Request) -> Any:
+    await prompt.BUILD.back()
+    return prompt.snapshot()
+
+
+async def build_skip(request: Request) -> Any:
+    prompt.BUILD.skip()
+    return prompt.snapshot()
+
+
+async def build_pause(request: Request) -> Any:
+    prompt.BUILD.pause_run()
+    return prompt.snapshot()
+
+
+async def build_review(request: Request) -> Any:
+    return await prompt.review((await _body(request)).get("llm") or {})
+
+
 def routes() -> list[Route]:
     p = "/api/v1/projects"
     return [
@@ -198,4 +256,13 @@ def routes() -> list[Route]:
         Route("/api/v1/tour/run", _guard(tour_run), methods=["POST"]),
         Route("/api/v1/tour/back", _guard(tour_back), methods=["POST"]),
         Route("/api/v1/tour/pause", _guard(tour_pause), methods=["POST"]),
+        Route("/api/v1/build", _guard(build_get), methods=["GET"]),
+        Route("/api/v1/build/models", _guard(build_models), methods=["GET"]),
+        Route("/api/v1/build/plan", _guard(build_plan), methods=["POST"]),
+        Route("/api/v1/build/step", _guard(build_step), methods=["POST"]),
+        Route("/api/v1/build/run", _guard(build_run), methods=["POST"]),
+        Route("/api/v1/build/back", _guard(build_back), methods=["POST"]),
+        Route("/api/v1/build/skip", _guard(build_skip), methods=["POST"]),
+        Route("/api/v1/build/pause", _guard(build_pause), methods=["POST"]),
+        Route("/api/v1/build/review", _guard(build_review), methods=["POST"]),
     ]

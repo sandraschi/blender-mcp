@@ -386,6 +386,8 @@ except Exception as e:
         output = inner.get("output") or ""
         if reply.get("status") != "success" or inner.get("error"):
             raise BlenderScriptError(script, f"Live session error: {inner.get('error') or reply.get('message')}")
+        if f"BLENDER_SCRIPT_START: {script_id}" not in output:
+            logger.warning("live session reply without start marker for %s: %r", script_id, reply)
         return self._process_script_output(output, "", script_id)
 
     def _wrap_script_with_error_handling(self, script: str, script_id: str) -> str:
