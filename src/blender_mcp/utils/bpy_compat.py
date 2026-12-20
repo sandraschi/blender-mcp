@@ -8,6 +8,8 @@ Blender 5.0 removed several Python APIs the handlers use (verified against
 - ``Scene.node_tree`` (compositor) -> ``Scene.compositing_node_group``
 - ``CompositorNodeComposite`` -> a Group Output node with an Image socket
 - render engine ``BLENDER_EEVEE_NEXT`` (4.2-4.4) -> ``BLENDER_EEVEE`` (5.x)
+- strip ``frame_final_start``/``frame_final_end`` -> ``left_handle``/``right_handle``
+  (5.1; old names removed in 6.0; same results, checked on 5.3.1)
 
 The prelude defines small ``_mcp_*`` helpers that pick whichever API the
 running Blender has, so one script works on 4.2 LTS through 5.x. It is
@@ -36,6 +38,29 @@ def _mcp_strips(ed):
 def _mcp_strips_all(ed):
     """All strips including meta contents (5.x ``strips_all``, older ``sequences_all``)."""
     return ed.strips_all if hasattr(ed, "strips_all") else ed.sequences_all
+
+
+def _mcp_handle_attr(strip, side):
+    """Strip handle frame property: 5.1+ ``left_handle``/``right_handle``, older
+    ``frame_final_start``/``frame_final_end`` (deprecated in 5.1, removed in 6.0)."""
+    new = "left_handle" if side == "left" else "right_handle"
+    return new if hasattr(strip, new) else ("frame_final_start" if side == "left" else "frame_final_end")
+
+
+def _mcp_hstart(strip):
+    return getattr(strip, _mcp_handle_attr(strip, "left"))
+
+
+def _mcp_hend(strip):
+    return getattr(strip, _mcp_handle_attr(strip, "right"))
+
+
+def _mcp_set_hstart(strip, frame):
+    setattr(strip, _mcp_handle_attr(strip, "left"), frame)
+
+
+def _mcp_set_hend(strip, frame):
+    setattr(strip, _mcp_handle_attr(strip, "right"), frame)
 
 
 def _mcp_new_effect(col, name, effect_type, channel, frame_start, length, input1=None, input2=None):

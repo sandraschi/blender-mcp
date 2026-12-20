@@ -158,11 +158,11 @@ try:
     )
     for extra in files[1:]:
         strip.elements.append(extra["name"])
-    strip.frame_final_start = {frame_start}
-    strip.frame_final_end = {frame_end}
+    _mcp_set_hstart(strip, {frame_start})
+    _mcp_set_hend(strip, {frame_end})
     print(
         f"SUCCESS: Added image sequence strip '{{strip.name}}' "
-        f"frames {{strip.frame_final_start}}-{{strip.frame_final_end}}"
+        f"frames {{_mcp_hstart(strip)}}-{{_mcp_hend(strip)}}"
     )
 except Exception as e:
     print(f"ERROR: Failed to add image sequence: {{e}}")
@@ -401,7 +401,7 @@ async def trim_strip(
         if frame_start is not None:
             ops.append(f"strip.frame_start = {frame_start}")
         if frame_end is not None:
-            ops.append(f"strip.frame_final_end = {frame_end}")
+            ops.append(f"_mcp_set_hend(strip, {frame_end})")
         if frame_offset_start is not None:
             ops.append(f"strip.frame_offset_start = {frame_offset_start}")
         if frame_offset_end is not None:
@@ -422,7 +422,7 @@ try:
 {chr(10).join("        " + op for op in ops)}
         print(
             f"SUCCESS: Trimmed strip '{{strip.name}}' "
-            f"start={{strip.frame_start}} end={{strip.frame_final_end}} "
+            f"start={{strip.frame_start}} end={{_mcp_hend(strip)}} "
             f"offs_s={{strip.frame_offset_start}} offs_e={{strip.frame_offset_end}}"
         )
 except Exception as e:
@@ -554,7 +554,7 @@ try:
             strip.name + "_speed",
             'SPEED',
             strip.channel + 1,
-            int(strip.frame_final_start),
+            int(_mcp_hstart(strip)),
             int(strip.frame_final_duration),
             strip,
         )
@@ -690,8 +690,8 @@ try:
                 "type": s.type,
                 "channel": s.channel,
                 "frame_start": s.frame_start,
-                "frame_final_start": s.frame_final_start,
-                "frame_final_end": s.frame_final_end,
+                "frame_final_start": _mcp_hstart(s),
+                "frame_final_end": _mcp_hend(s),
                 "mute": s.mute,
                 "lock": s.lock,
                 "blend_type":
@@ -844,7 +844,7 @@ try:
             if _mcp_strips_all(seq) else 0
         )
         info["max_frame"] = (
-            max(s.frame_final_end for s in _mcp_strips_all(seq))
+            max(_mcp_hend(s) for s in _mcp_strips_all(seq))
             if _mcp_strips_all(seq) else 0
         )
     print(f"VSE_TIMELINE: {json.dumps(info)}")
