@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, type Project, projectsApi } from "../api/projects";
+import LiveTour from "../components/projects/LiveTour";
 import NewProjectDialog from "../components/projects/NewProjectDialog";
 import ProjectDetail from "../components/projects/ProjectDetail";
 import { useBlenderSession } from "../store/session";
@@ -341,6 +342,8 @@ export default function ProjectsPage() {
           ))}
         </div>
       )}
+
+      <LiveTour onNotify={notify} onSaved={() => void load()} />
 
       <div className="flex flex-wrap items-center gap-3">
         <input

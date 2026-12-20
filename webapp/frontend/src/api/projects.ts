@@ -117,6 +117,39 @@ export const projectsApi = {
   thumbnailSrc: (p: Project) => (p.thumbnail_url ? `${BASE}${p.thumbnail_url}` : null),
 };
 
+export interface TourStep {
+  title: string;
+  say: string;
+  tool: string;
+  args: Record<string, unknown>;
+}
+
+export interface TourResult {
+  index: number;
+  title: string;
+  ok: boolean;
+  error: string | null;
+  ms: number;
+  result: unknown;
+}
+
+export interface TourState {
+  steps: TourStep[];
+  prepared: boolean;
+  next: number;
+  running: boolean;
+  done: boolean;
+  results: TourResult[];
+}
+
+/** Hands-on tour: real MCP tool calls in the open Blender window (projects/tour.py). */
+export const tourApi = {
+  get: () => request<TourState>("/api/v1/tour"),
+  prepare: (force = false) => request<TourState>("/api/v1/tour/prepare", { method: "POST", body: json({ force }) }),
+  step: () => request<TourState>("/api/v1/tour/step", { method: "POST" }),
+  run: () => request<TourState>("/api/v1/tour/run", { method: "POST" }),
+};
+
 export const sessionApi = {
   status: () => request<SessionStatus>("/api/v1/blender/session"),
   start: () => request<SessionStatus & { action: string }>("/api/v1/blender/session/start", { method: "POST" }),
