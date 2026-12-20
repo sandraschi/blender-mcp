@@ -63,6 +63,29 @@ async def test_env_off_skips_window(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_env_off_also_covers_execute_bpy_script(monkeypatch):
+    """Tools calling execute_bpy_script directly must not reach the window either."""
+    calls: list[str] = []
+
+    async def socket(script, timeout=0):
+        calls.append("socket")
+        return {"success": True, "output": "", "session_used": True, "mode": "socket"}
+
+    async def headless(script, script_name="", timeout=0):
+        calls.append("headless")
+        return {"success": True, "output": "", "session_used": False, "mode": "headless"}
+
+    monkeypatch.setattr(blender_runtime, "exec_via_socket_bridge", socket)
+    monkeypatch.setattr(blender_runtime, "_exec_headless", headless)
+    monkeypatch.setenv("BLENDER_MCP_LIVE_SESSION", "0")
+    await blender_runtime.execute_bpy_script("x = 1")
+    assert calls == ["headless"]
+    # an explicit window call (no headless fallback) still goes to the window
+    await blender_runtime.execute_bpy_script("x = 1", headless_fallback=False)
+    assert calls == ["headless", "socket"]
+
+
+@pytest.mark.asyncio
 async def test_script_error_raises(monkeypatch):
     out = "BLENDER_SCRIPT_START: t4\nBLENDER_SCRIPT_ERROR: t4 - Object 'Nope' not found"
     send, _ = _fake_bridge(output=out)

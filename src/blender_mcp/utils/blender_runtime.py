@@ -28,6 +28,11 @@ BRIDGE_PORT = int(os.environ.get("BLENDER_BRIDGE_PORT", "11267"))
 BRIDGE_TIMEOUT = int(os.environ.get("BLENDER_BRIDGE_TIMEOUT", "180"))
 
 
+def live_session_disabled() -> bool:
+    """BLENDER_MCP_LIVE_SESSION=0/false/off/no: tools never run in an open Blender window."""
+    return os.environ.get("BLENDER_MCP_LIVE_SESSION", "1").lower() in ("0", "false", "off", "no")
+
+
 # ---------------------------------------------------------------------------
 # v2 - TCP socket bridge (unidirectional: MCP server → Blender addon)
 # ---------------------------------------------------------------------------
@@ -178,6 +183,8 @@ async def execute_bpy_script(
     Returns a dict with keys: success, output, error, session_used, mode
     (``socket`` | ``session`` | ``headless`` | ``unavailable``).
     """
+    if prefer_session and headless_fallback and live_session_disabled():
+        prefer_session = False  # BLENDER_MCP_LIVE_SESSION=0; explicit window calls pass headless_fallback=False
     if not prefer_session:
         if not headless_fallback:
             return {
