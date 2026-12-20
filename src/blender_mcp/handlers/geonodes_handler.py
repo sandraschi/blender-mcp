@@ -124,10 +124,20 @@ async def geonodes_assign_modifier(
     object_name: str,
     group_name: str,
     modifier_name: str = "",
+    input_values: dict[str, Any] | None = None,
     prefer_session: bool = True,
 ) -> dict[str, Any]:
+    """Attach a node group as a Geometry Nodes modifier and optionally set its inputs.
+
+    ``input_values`` maps group input names (or socket identifiers) to values.
+    Calling again on the same object and modifier only updates the inputs.
+    Blender 5.2+ uses ``modifier.properties.inputs.<id>.value``; older versions
+    use the ``modifier["<id>"]`` custom-property form.
+    """
     mod_name = modifier_name or f"GeoNodes_{group_name}"
+    values_json = json.dumps(input_values or {})
     body = f"""
+    import json as _json
     obj = bpy.data.objects.get({object_name!r})
     if obj is None:
         raise RuntimeError(f"Object not found: {{object_name!r}}")
@@ -137,12 +147,45 @@ async def geonodes_assign_modifier(
     mod = obj.modifiers.get({mod_name!r})
     if mod is None:
         mod = obj.modifiers.new({mod_name!r}, 'NODES')
-    mod.node_group = ng
+    if mod.node_group != ng:
+        mod.node_group = ng
+    sockets = {{}}
+    for item in ng.interface.items_tree:
+        if getattr(item, "item_type", "") == "SOCKET" and item.in_out == "INPUT":
+            if item.socket_type == "NodeSocketGeometry":
+                continue
+            sockets[item.name] = item.identifier
+            sockets[item.identifier] = item.identifier
+    new_api = hasattr(mod, "properties") and hasattr(mod.properties, "inputs")
+    applied = {{}}
+    for key, value in _json.loads({values_json!r}).items():
+        ident = sockets.get(key)
+        if ident is None:
+            names = sorted(k for k in sockets if k != sockets[k])
+            raise RuntimeError(f"No group input {{key!r}}; inputs: {{names}}")
+        if isinstance(value, list):
+            value = tuple(value)
+        if new_api:
+            entry = getattr(mod.properties.inputs, ident)
+            entry.value = value
+            readback = entry.value
+        else:
+            mod[ident] = value
+            readback = mod[ident]
+        try:
+            readback = list(readback)
+        except TypeError:
+            pass
+        applied[key] = readback
+    if applied:
+        obj.update_tag()
     result = {{
         "operation": "assign_modifier",
         "object": obj.name,
         "modifier": mod.name,
         "group_name": ng.name,
+        "inputs_set": applied,
+        "input_api": "properties.inputs" if new_api else "id_property",
     }}
 """
     return await _run_geonodes_script("geonodes_assign_modifier", body, prefer_session=prefer_session)

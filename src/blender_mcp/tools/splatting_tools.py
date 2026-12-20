@@ -51,6 +51,11 @@ def _register_splatting_tools():
         Supports importing real-world captures, cleaning them up, and preparing
         them for VR platforms like Resonite for immersive experiences.
 
+        import_gs / worldlabs use Blender 5.3+'s native splat import (a
+        GAUSSIAN_SPLAT point cloud rendered by EEVEE, Cycles and Workbench);
+        on older Blender they fall back to a 3DGS addon. The result's
+        ``method`` says which path ran.
+
         Args:
             operation: Splatting operation type
             file_path: Path to .ply or .spz splat file (for import_gs)
@@ -114,7 +119,10 @@ def _register_splatting_tools():
 import bpy, json
 ops = dir(bpy.ops.import_scene) + dir(bpy.ops.import_mesh)
 has_gs = any("splat" in o.lower() or "gs" in o.lower() or "fastgs" in o.lower() for o in ops)
-print("GS_PROBE:" + json.dumps({"has_gs_addon": has_gs, "ops": [o for o in ops if "splat" in o.lower() or "gs" in o.lower()]}))
+# Blender 5.3+ imports splats natively; no addon download needed there.
+pc_type = bpy.types.PointCloud.bl_rna.properties.get("type")
+native = bool(pc_type) and "GAUSSIAN_SPLAT" in {e.identifier for e in pc_type.enum_items}
+print("GS_PROBE:" + json.dumps({"has_gs_addon": has_gs or native, "native": native}))
 """
                 probe_out = await executor.execute_script(probe, script_name="probe_gs_addon")
                 has_addon = False

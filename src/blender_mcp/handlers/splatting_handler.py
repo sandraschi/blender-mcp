@@ -24,9 +24,10 @@ async def import_gaussian_splat(file_path: str, sh_degree: int = 3, setup_proxy:
     """
     Import a Gaussian Splat .ply or .spz file into Blender.
 
-    Requires a 3DGS addon (gaussian_splat or 3dgs_blender) to be installed and
-    enabled in Blender. Use manage_blender_addons(operation='install_known',
-    addon_name='gaussian_splat') first if needed.
+    Blender 5.3+ imports splats natively (``wm.ply_import`` / ``wm.spz_import``
+    into a ``GAUSSIAN_SPLAT`` point cloud that all render engines draw). Older
+    Blender needs a 3DGS addon (gaussian_splat or fastgs); use
+    manage_blender_addons(operation='install_known', addon_name='gaussian_splat').
     """
     if not file_path:
         return {"status": "error", "message": "file_path is required"}
@@ -45,35 +46,61 @@ file_path = {json.dumps(file_path)}
 obj_name = {json.dumps(obj_name)}
 setup_proxy = {setup_proxy_str}
 
-# Try known 3DGS import operators in order of availability
 imported = False
+method = None
 error_msgs = []
 
+# Attempt 0: native import (Blender 5.3+). Detect the capability, not the operator
+# name: on older Blender, bpy.ops.wm.spz_import resolves to a stub that fails on call.
+_pc_type = bpy.types.PointCloud.bl_rna.properties.get("type")
+native = bool(_pc_type) and "GAUSSIAN_SPLAT" in {{e.identifier for e in _pc_type.enum_items}}
+if native:
+    try:
+        if file_path.lower().endswith(".spz"):
+            bpy.ops.wm.spz_import(filepath=file_path)
+        else:
+            bpy.ops.wm.ply_import(filepath=file_path)
+        _obj = bpy.context.active_object
+        if _obj and _obj.type == "POINTCLOUD" and getattr(_obj.data, "type", "") == "GAUSSIAN_SPLAT":
+            imported = True
+            method = "native"
+        else:
+            error_msgs.append("WARNING: native import produced no Gaussian Splat point cloud (not a 3DGS file?)")
+            imported = _obj is not None
+            method = "native_plain" if imported else None
+    except Exception as e:
+        error_msgs.append(f"native import error: {{e}}")
+
 # Attempt 1: io_import_3dgs / gaussian_splat addon (Arnav Ghosh / similar)
-try:
-    bpy.ops.import_scene.gaussian_splat(filepath=file_path)
-    imported = True
-except AttributeError:
-    error_msgs.append("import_scene.gaussian_splat not found")
-except Exception as e:
-    error_msgs.append(f"import_scene.gaussian_splat error: {{e}}")
+if not imported:
+    try:
+        bpy.ops.import_scene.gaussian_splat(filepath=file_path)
+        imported = True
+        method = "addon:gaussian_splat"
+    except AttributeError:
+        error_msgs.append("import_scene.gaussian_splat not found")
+    except Exception as e:
+        error_msgs.append(f"import_scene.gaussian_splat error: {{e}}")
 
 # Attempt 2: fastgs addon
 if not imported:
     try:
         bpy.ops.import_mesh.fastgs(filepath=file_path)
         imported = True
+        method = "addon:fastgs"
     except AttributeError:
         error_msgs.append("import_mesh.fastgs not found")
     except Exception as e:
         error_msgs.append(f"import_mesh.fastgs error: {{e}}")
 
-# Attempt 3: built-in ply import as fallback (loads geometry but not GS attributes)
-if not imported:
+# Attempt 3: built-in ply import as fallback (loads geometry but not GS attributes).
+# Skipped where the native path already ran ply_import.
+if not imported and not native:
     try:
         bpy.ops.wm.ply_import(filepath=file_path)
         imported = True
-        error_msgs.append("WARNING: loaded as plain PLY (no GS rendering). Install a 3DGS addon for full support.")
+        method = "plain_ply"
+        error_msgs.append("WARNING: loaded as plain PLY (no GS rendering). Use Blender 5.3+ or install a 3DGS addon.")
     except Exception as e:
         error_msgs.append(f"wm.ply_import error: {{e}}")
 
@@ -113,6 +140,7 @@ else:
 
     print("GS_RESULT:" + json.dumps({{
         "status": "success",
+        "method": method,
         "object_name": obj.name if obj else obj_name,
         "point_count": point_count,
         "file_path": file_path,

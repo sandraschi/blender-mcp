@@ -37,6 +37,21 @@ FIX_WAV = FIXTURES / "tone.wav"
 FIX_MP4 = FIXTURES / "clip.mp4"
 FIX_RENDER = FIXTURES / "out" / "render.mp4"
 FIX_OBJ = FIXTURES / "tri.obj"
+FIX_SPLAT = FIXTURES / "splat.ply"
+
+_SPLAT_PROPS = ["x", "y", "z", "nx", "ny", "nz", "f_dc_0", "f_dc_1", "f_dc_2", "opacity"]
+_SPLAT_PROPS += ["scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"]
+
+
+def _splat_ply(path: Path, n: int = 5) -> None:
+    """Minimal binary 3DGS PLY (the property layout 3DGS trainers write)."""
+    header = f"ply\nformat binary_little_endian 1.0\nelement vertex {n}\n"
+    header += "".join(f"property float {p}\n" for p in _SPLAT_PROPS) + "end_header\n"
+    rows = b"".join(
+        struct.pack("<17f", i * 0.5, 0, 0, 0, 0, 1, 0.5, 0.2, 0.1, 2.0, -3, -3, -3, 1, 0, 0, 0) for i in range(n)
+    )
+    path.write_bytes(header.encode() + rows)
+
 
 _MAKE_MP4 = """
 import bpy
@@ -72,6 +87,7 @@ def make_fixtures(blender: str) -> None:
     for i, rgb in enumerate([(255, 0, 0), (0, 255, 0), (0, 0, 255)], start=1):
         _png(FIX_IMAGES / f"frame_{i:03d}.png", rgb)
     FIX_OBJ.write_text("o Tri\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+    _splat_ply(FIX_SPLAT)
     with wave.open(str(FIX_WAV), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -133,6 +149,23 @@ for _i in range(6):
 """
 )
 
+CUTTER = """
+import bpy
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0.5, 0.5, 0.5))
+bpy.context.active_object.name = "Cutter"
+"""
+_BOOL = {"object": "Cutter", "operation": "DIFFERENCE"}
+
+GN_GROUP = """
+import bpy
+_ng = bpy.data.node_groups.new("Grow", "GeometryNodeTree")
+_ng.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+_ng.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+_ng.interface.new_socket(name="Size", in_out="INPUT", socket_type="NodeSocketFloat")
+_ng.interface.new_socket(name="Offset", in_out="INPUT", socket_type="NodeSocketVector")
+"""
+_GN_CALL = {"object_name": "Cube", "group_name": "Grow", "prefer_session": False}
+
 
 @dataclass
 class Case:
@@ -145,6 +178,11 @@ class Case:
     expect_error_on_5x: str = ""
     # On any version the case passes only if the call fails with this text
     expect_error: str = ""
+    # Each string must appear in repr(handler result): proof the effect happened
+    expect_in_result: tuple[str, ...] = ()
+    # Run only on Blender versions in [min_version, before_version)
+    min_version: tuple[int, int] = (0, 0)
+    before_version: tuple[int, int] = (99, 0)
 
 
 CASES: list[Case] = [
@@ -400,6 +438,102 @@ CASES: list[Case] = [
         for t in ("MESH", "CURVES")
     ],
     Case("grease_pencil", "selection_handler", "select_by_type", {"type": "GREASEPENCIL"}, GP_OBJECT),
+    # modifiers (properties used to be spliced in as invalid Python and reported SUCCESS anyway)
+    Case(
+        "modifiers",
+        "modifier_handler",
+        "add_modifier",
+        {"object_name": "Cube", "modifier_type": "SUBSURF", "name": "Sub", "levels": 2, "render_levels": 3},
+        expect_in_result=("'levels': 2", "'render_levels': 3"),
+    ),
+    Case(
+        "modifiers",
+        "modifier_handler",
+        "add_modifier",
+        {"object_name": "Cube", "modifier_type": "BOOLEAN", "name": "Cut", **_BOOL, "solver": "EXACT"},
+        CUTTER,
+        expect_in_result=("'object': 'Cutter'", "'operation': 'DIFFERENCE'", "'solver': 'EXACT'"),
+    ),
+    *[
+        Case(
+            "modifiers",
+            "modifier_handler",
+            "add_modifier",
+            {"object_name": "Cube", "modifier_type": "BOOLEAN", "name": "Cut", **_BOOL, "solver": "FAST"},
+            CUTTER,
+            expect_in_result=(f"'solver': '{name}'",),
+            **window,
+        )
+        for name, window in (("FAST", {"before_version": (5, 0)}), ("FLOAT", {"min_version": (5, 0)}))
+    ],
+    Case(
+        "modifiers",
+        "modifier_handler",
+        "add_modifier",
+        {"object_name": "Cube", "modifier_type": "BOOLEAN", "name": "Cut", **_BOOL, "solver": "MANIFOLD"},
+        CUTTER,
+        expect_in_result=("'solver': 'MANIFOLD'",),
+        min_version=(4, 5),
+    ),
+    Case(
+        "modifiers",
+        "modifier_handler",
+        "add_modifier",
+        {"object_name": "Cube", "modifier_type": "BOOLEAN", "name": "Cut", **_BOOL, "solver": "MANIFOLD"},
+        CUTTER,
+        expect_error="not supported here",
+        before_version=(4, 5),
+    ),
+    Case(
+        "modifiers",
+        "modifier_handler",
+        "add_modifier",
+        {"object_name": "Cube", "modifier_type": "BOOLEAN", "name": "Cut", "object": "Nope"},
+        expect_error="Object not found for object: 'Nope'",
+    ),
+    Case(
+        "modifiers",
+        "modifier_handler",
+        "remove_modifier",
+        {"object_name": "Cube", "modifier_name": "Ghost"},
+        expect_error="Modifier not found: Ghost",
+    ),
+    # geometry nodes modifier inputs (RNA properties.inputs since 5.2, id-properties before)
+    *[
+        Case(
+            "geonodes",
+            "geonodes_handler",
+            "geonodes_assign_modifier",
+            {**_GN_CALL, "input_values": {"Size": 2.5, "Offset": [0, 0, 1]}},
+            GN_GROUP,
+            expect_in_result=("'Size': 2.5", "'Offset': [0.0, 0.0, 1.0]", f"'input_api': '{api}'"),
+            **window,
+        )
+        for api, window in (("id_property", {"before_version": (5, 2)}), ("properties.inputs", {"min_version": (5, 2)}))
+    ],
+    Case(
+        "geonodes",
+        "geonodes_handler",
+        "geonodes_assign_modifier",
+        {**_GN_CALL, "input_values": {"Bogus": 1}},
+        GN_GROUP,
+        expect_error="No group input 'Bogus'",
+    ),
+    # gaussian splats: native import from 5.3, plain-PLY fallback (no addon) before
+    *[
+        Case(
+            "splatting",
+            "splatting_handler",
+            "import_gaussian_splat",
+            {"file_path": str(FIX_SPLAT), "setup_proxy": False},
+            expect_in_result=expected,
+            **window,
+        )
+        for expected, window in (
+            (("'method': 'native'", "'point_count': 5"), {"min_version": (5, 3)}),
+            (("'method': 'plain_ply'",), {"before_version": (5, 3)}),
+        )
+    ],
 ]
 
 
@@ -443,6 +577,7 @@ async def _run(cases: list[Case]) -> int:
         fn = getattr(mod, case.func)
         t0 = time.perf_counter()
         ret_err = ""
+        ret: Any = None
         try:
             ret = await fn(**case.kwargs)
             ret_err = _reported_error(ret)
@@ -454,6 +589,11 @@ async def _run(cases: list[Case]) -> int:
             # The handler may have swallowed the script's own error report: read raw stdout too
             ret_err = next((err for e in executions if e["ok"] and (err := _reported_error(e["out"]))), "")
         ok = not ret_err and not exec_failed and executions
+        if ok and case.expect_in_result:
+            missing = [s for s in case.expect_in_result if s not in repr(ret)]
+            if missing:
+                ok = False
+                ret_err = f"result lacks {missing}: {repr(ret)[:300]}"
         expected = case.expect_error_on_5x or case.expect_error
         if expected:
             # Passes only when the call fails AND says why, clearly
@@ -529,10 +669,13 @@ def main() -> int:
     os.environ["BLENDER_EXECUTABLE"] = args.blender
     make_fixtures(args.blender)
     ver = subprocess.run([args.blender, "--version"], capture_output=True, text=True, check=False).stdout
-    major = int(ver.split("Blender ", 1)[1].split(".", 1)[0]) if "Blender " in ver else 0
+    parts = ver.split("Blender ", 1)[1].split()[0].split(".") if "Blender " in ver else ["0", "0"]
+    version = (int(parts[0]), int(parts[1]))
+    major = version[0]
     cases = [c for c in CASES if not args.only or c.group == args.only]
     # Removed-feature cases only make sense where the feature is gone
     cases = [c for c in cases if not c.expect_error_on_5x or major >= 5]
+    cases = [c for c in cases if c.min_version <= version < c.before_version]
     return asyncio.run(_run(cases))
 
 

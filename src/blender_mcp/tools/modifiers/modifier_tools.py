@@ -4,6 +4,8 @@ Modifier tools for Blender MCP.
 Provides tools for adding, managing, and applying mesh modifiers.
 """
 
+from typing import Any
+
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
 
@@ -30,7 +32,10 @@ def _register_modifier_tools():
         offset: float = 0.0,
         count: int = 2,
         merge_threshold: float = 0.001,
-    ) -> str:
+        target_object: str = "",
+        boolean_operation: str = "DIFFERENCE",
+        solver: str = "EXACT",
+    ) -> dict[str, Any] | str:
         """
         Apply and manage mesh modifiers in Blender.
 
@@ -61,7 +66,10 @@ def _register_modifier_tools():
             offset: Offset distance (for solidify)
             count: Count/repetitions (for array)
             merge_threshold: Merge threshold (for mirror)
-            target_object: Target object name (for boolean, shrinkwrap)
+            target_object: Cutter/target object name (required for add_boolean)
+            boolean_operation: DIFFERENCE, UNION or INTERSECT (for add_boolean)
+            solver: Boolean solver: EXACT (default), MANIFOLD (Blender 4.5+, fast and
+                robust on closed meshes) or FLOAT (named FAST before 5.0; either name works)
 
         Returns:
             Success message with modifier operation details
@@ -100,8 +108,15 @@ def _register_modifier_tools():
                 elif mod_type == "MIRROR":
                     mod_props.update({"merge_threshold": merge_threshold})
                 elif mod_type == "BOOLEAN":
-                    # Boolean modifier requires manual setup
-                    return "Boolean modifier requires manual setup - use add_modifier directly"
+                    if not target_object:
+                        return "target_object parameter required for add_boolean (the cutter object)"
+                    mod_props.update(
+                        {
+                            "object": target_object,
+                            "operation": boolean_operation.upper(),
+                            "solver": solver.upper(),
+                        }
+                    )
                 elif mod_type == "DECIMATE":
                     mod_props.update(
                         {

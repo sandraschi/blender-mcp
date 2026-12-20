@@ -42,6 +42,7 @@ def _register_geonodes_tools() -> None:
         input_name: str = "Input",
         socket_type: str = "NodeSocketFloat",
         default_value: float = 0.0,
+        input_values: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """
         Geometry Nodes graph operations (procedural modeling).
@@ -50,7 +51,9 @@ def _register_geonodes_tools() -> None:
         - create_group: create or reuse a GeometryNodeTree
         - add_node: add a node to the group
         - connect_nodes: wire two nodes in the group
-        - assign_modifier: attach node group to an object as Geometry Nodes modifier
+        - assign_modifier: attach node group to an object as Geometry Nodes modifier;
+          input_values={"Size": 2.0, "Offset": [0, 0, 1]} sets group inputs by name
+          (call again on the same modifier to change them; result has inputs_set)
         - add_input: expose a group input socket
         - list_node_types: common GeometryNode types for agents
 
@@ -100,6 +103,7 @@ def _register_geonodes_tools() -> None:
                     object_name=object_name,
                     group_name=group_name,
                     modifier_name=modifier_name,
+                    input_values=input_values,
                 )
 
             if operation == "add_input":
