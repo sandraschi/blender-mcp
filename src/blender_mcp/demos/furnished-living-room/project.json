@@ -1,0 +1,7 @@
+{
+  "title": "Furnished Living Room",
+  "description": "A 6 x 4.5 m living room made with the same builders as the blender_furniture tool: walls with a door and windows, sofa, armchair, coffee table, bookshelf, console, stool, rug and a glowing floor lamp, lit by daylight and a warm lamp.",
+  "category": "architecture",
+  "tags": ["furniture", "interior", "archviz", "lighting"],
+  "min_blender": "4.2"
+}

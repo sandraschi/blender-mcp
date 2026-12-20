@@ -1,0 +1,8 @@
+{
+  "title": "Treasure Chest (Export)",
+  "description": "A low-poly, game-ready treasure chest with wood, iron and gold materials and a lid-opening animation. The build exports exports/treasure_chest.glb (with animation) and an OBJ+MTL, ready for three.js, Godot or Unity.",
+  "category": "export",
+  "tags": ["low-poly", "gltf", "obj", "game-asset"],
+  "min_blender": "4.2",
+  "thumbnail_frame": 18
+}
