@@ -56,7 +56,9 @@ def test_prelude_makes_lowercase_bool_literals_valid():
     from blender_mcp.utils.bpy_compat import BPY_COMPAT_PRELUDE
 
     ns: dict = {}
-    body = BPY_COMPAT_PRELUDE.replace("import bpy as _mcp_bpy", "_mcp_bpy = None")
+    body = BPY_COMPAT_PRELUDE.replace("import bpy as _mcp_bpy", "_mcp_bpy = None").replace(
+        "import bpy\n", "bpy = None\n"
+    )
     exec(compile(body + "\nresult = (true, false)\n", "<prelude>", "exec"), ns)  # noqa: S102
     assert ns["result"] == (True, False)
 
