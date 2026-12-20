@@ -35,6 +35,7 @@ def _gp_layer(gp_data, name, create=True):
     layer = gp_data.layers.get(name)
     if layer is None and create:
         layer = gp_data.layers.new(name)
+        layer.use_lights = False  # 4.x default; 5.x new layers are lit (dark without lights)
     return layer
 
 def _gp_frame(layer, number, create=True):
@@ -123,6 +124,7 @@ def create_gp():
         # makes one called "Layer": rename it rather than add a second)
         layers = gp_obj.data.layers
         layer = layers[0] if len(layers) else layers.new("GP_Layer")
+        layer.use_lights = False
         layer.name = "GP_Layer"
         if not len(layer.frames):
             layer.frames.new(1)
@@ -233,6 +235,8 @@ def draw_stroke():
     drawing.add_strokes([len(pts)])
     stroke = drawing.strokes[len(drawing.strokes) - 1]
     stroke.cyclic = cyclic
+    if cyclic:  # Blender 5.x fills only strokes with a non-zero fill_id
+        stroke.fill_id = len(drawing.strokes)
     point_radius = 0.01 * {thickness!r}
     for i, co in enumerate(pts):
         stroke.points[i].position = co
@@ -590,6 +594,8 @@ def interpolate_gp():
         for k, (a, b, cyclic, mat_idx) in enumerate(keys):
             stroke = drawing.strokes[k]
             stroke.cyclic = cyclic
+            if cyclic:
+                stroke.fill_id = k + 1
             stroke.material_index = mat_idx
             for i, (pa, pb) in enumerate(zip(a, b)):
                 pt = stroke.points[i]
