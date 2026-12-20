@@ -33,6 +33,7 @@ FIX_IMAGES = FIXTURES / "frames"
 FIX_WAV = FIXTURES / "tone.wav"
 FIX_MP4 = FIXTURES / "clip.mp4"
 FIX_RENDER = FIXTURES / "out" / "render.mp4"
+FIX_OBJ = FIXTURES / "tri.obj"
 
 _MAKE_MP4 = """
 import bpy
@@ -67,6 +68,7 @@ def make_fixtures(blender: str) -> None:
     FIX_IMAGES.mkdir(parents=True, exist_ok=True)
     for i, rgb in enumerate([(255, 0, 0), (0, 255, 0), (0, 0, 255)], start=1):
         _png(FIX_IMAGES / f"frame_{i:03d}.png", rgb)
+    FIX_OBJ.write_text("o Tri\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
     with wave.open(str(FIX_WAV), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -120,6 +122,8 @@ class Case:
     func: str
     kwargs: dict[str, Any] = field(default_factory=dict)
     setup: str = ""
+    # On Blender 5.x the case passes only if the call fails with this text
+    expect_error_on_5x: str = ""
 
 
 CASES: list[Case] = [
@@ -252,11 +256,35 @@ CASES: list[Case] = [
             "create_stone_material",
         )
     ],
-    *[
-        Case("furniture", "furniture_handler", fn)
-        for fn in ("create_table", "create_chair", "create_sofa", "create_bed")
-    ],
-    *[Case("furniture", "furniture_creation_handler", fn) for fn in ("create_bed", "create_weapon", "create_ornament")],
+    # Not covered: furniture_handler / furniture_creation_handler run bpy
+    # in-process against a MockBpy stub and never reach a real Blender.
+    # io (legacy import_scene.obj / *_mesh.stl|ply removed in 4.x, COLLADA in 5.0)
+    Case(
+        "io",
+        "export_handler",
+        "export_scene_format",
+        {"output_path": str(FIXTURES / "out" / "cube.obj"), "file_format": "OBJ"},
+    ),
+    Case(
+        "io",
+        "export_handler",
+        "export_scene_format",
+        {"output_path": str(FIXTURES / "out" / "cube.stl"), "file_format": "STL"},
+    ),
+    Case(
+        "io",
+        "batch_handler",
+        "batch_export_objects",
+        {"output_dir": str(FIXTURES / "out" / "batch"), "export_format": "obj"},
+    ),
+    Case("io", "import_handler", "import_file", {"filepath": str(FIX_OBJ), "file_format": "OBJ"}),
+    Case(
+        "io",
+        "import_handler",
+        "import_file",
+        {"filepath": str(FIX_OBJ), "file_format": "COLLADA"},
+        expect_error_on_5x="COLLADA import/export was removed in Blender 5.0",
+    ),
     # grease pencil (GPv3 since 4.3)
     Case("grease_pencil", "grease_pencil_handler", "create_grease_pencil", {"name": "GP"}),
     Case(
@@ -324,6 +352,10 @@ async def _run(cases: list[Case]) -> int:
         dt = time.perf_counter() - t0
         exec_failed = [e for e in executions if not e["ok"]]
         ok = not ret_err and not exec_failed and executions
+        if case.expect_error_on_5x:
+            # Passes only when the call fails AND says why, clearly
+            ok = bool(ret_err) and case.expect_error_on_5x in ret_err
+            ret_err = ret_err or "expected a clear error, call succeeded"
         label = f"{case.group}.{case.func}({', '.join(f'{k}={v!r}' for k, v in case.kwargs.items())})"
         if ok:
             print(f"PASS {dt:5.1f}s {label}")
@@ -348,7 +380,11 @@ def main() -> int:
     args = ap.parse_args()
     os.environ["BLENDER_EXECUTABLE"] = args.blender
     make_fixtures(args.blender)
+    ver = subprocess.run([args.blender, "--version"], capture_output=True, text=True, check=False).stdout
+    major = int(ver.split("Blender ", 1)[1].split(".", 1)[0]) if "Blender " in ver else 0
     cases = [c for c in CASES if not args.only or c.group == args.only]
+    # Removed-feature cases only make sense where the feature is gone
+    cases = [c for c in cases if not c.expect_error_on_5x or major >= 5]
     return asyncio.run(_run(cases))
 
 

@@ -16,8 +16,8 @@ _FORMAT_IMPORTERS = {
     ".glb": ("import_scene.gltf", {"filepath": None}),
     ".gltf": ("import_scene.gltf", {"filepath": None}),
     ".fbx": ("import_scene.fbx", {"filepath": None}),
-    ".obj": ("import_scene.obj", {"filepath": None}),
-    ".stl": ("import_mesh.stl", {"filepath": None}),
+    ".obj": ("wm.obj_import", {"filepath": None}),  # import_scene.obj was removed in 4.0
+    ".stl": ("wm.stl_import", {"filepath": None}),  # import_mesh.stl was removed in 4.2
 }
 
 

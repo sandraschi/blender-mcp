@@ -71,11 +71,11 @@ if not imported:
 # Attempt 3: built-in ply import as fallback (loads geometry but not GS attributes)
 if not imported:
     try:
-        bpy.ops.import_mesh.ply(filepath=file_path)
+        bpy.ops.wm.ply_import(filepath=file_path)
         imported = True
         error_msgs.append("WARNING: loaded as plain PLY (no GS rendering). Install a 3DGS addon for full support.")
     except Exception as e:
-        error_msgs.append(f"import_mesh.ply error: {{e}}")
+        error_msgs.append(f"wm.ply_import error: {{e}}")
 
 if not imported:
     print("GS_RESULT:" + json.dumps({{
@@ -259,7 +259,7 @@ else:
 
     if fmt == "ply":
         out_path = os.path.join(out_dir, base_name + ".ply")
-        bpy.ops.export_mesh.ply(filepath=out_path, use_selection=True)
+        bpy.ops.wm.ply_export(filepath=out_path, export_selected_objects=True)
     else:
         out_path = os.path.join(out_dir, base_name + ".glb")
         bpy.ops.export_scene.gltf(filepath=out_path, use_selection=True, export_format="GLB")

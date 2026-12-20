@@ -217,6 +217,15 @@ def import_asset():
     # Store existing objects to determine what was imported
     existing_objects = set(bpy.data.objects)
 
+    # Fail clearly when this Blender lacks the importer (COLLADA left in 5.0)
+    _op_mod, _op_name = "{operator}".split(".")[-2:]
+    if _op_name not in dir(getattr(bpy.ops, _op_mod)):
+        _why = " (COLLADA import/export was removed in Blender 5.0)" if _op_name.startswith("collada") else ""
+        return {{
+            'status': 'ERROR',
+            'error': f"{operator} is not available in Blender {{bpy.app.version_string}}" + _why
+        }}
+
     # Execute the import
     try:
         result = {import_cmd}

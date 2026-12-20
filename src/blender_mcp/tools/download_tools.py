@@ -25,20 +25,20 @@ from ..utils.error_handling import MCPError
 # Supported file extensions and their Blender import methods
 SUPPORTED_FORMATS = {
     # 3D Models
-    ".obj": "import_scene.obj",
+    ".obj": "wm.obj_import",
     ".fbx": "import_scene.fbx",
-    ".dae": "import_scene.dae",
+    ".dae": "wm.collada_import (Blender < 5.0)",
     ".3ds": "import_scene.autodesk_3ds",
-    ".ply": "import_mesh.ply",
-    ".stl": "import_mesh.stl",
+    ".ply": "wm.ply_import",
+    ".stl": "wm.stl_import",
     ".x3d": "import_scene.x3d",
     ".gltf": "import_scene.gltf",
     ".glb": "import_scene.gltf",
-    ".abc": "import_scene.alembic",
-    ".usd": "import_scene.usd",
-    ".usda": "import_scene.usd",
-    ".usdc": "import_scene.usd",
-    ".usdz": "import_scene.usd",
+    ".abc": "wm.alembic_import",
+    ".usd": "wm.usd_import",
+    ".usda": "wm.usd_import",
+    ".usdc": "wm.usd_import",
+    ".usdz": "wm.usd_import",
     # Images/Textures
     ".png": "image",
     ".jpg": "image",
@@ -111,7 +111,7 @@ try:
 
     # Import based on file type
     if file_ext in ['.obj']:
-        bpy.ops.import_scene.obj(filepath=file_path)
+        bpy.ops.wm.obj_import(filepath=file_path)
         result = f"Imported OBJ file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.fbx']:
@@ -119,7 +119,7 @@ try:
         result = f"Imported FBX file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.dae']:
-        bpy.ops.import_scene.dae(filepath=file_path)
+        bpy.ops.wm.collada_import(filepath=file_path)
         result = f"Imported COLLADA file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.3ds']:
@@ -127,11 +127,11 @@ try:
         result = f"Imported 3DS file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.ply']:
-        bpy.ops.import_mesh.ply(filepath=file_path)
+        bpy.ops.wm.ply_import(filepath=file_path)
         result = f"Imported PLY file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.stl']:
-        bpy.ops.import_mesh.stl(filepath=file_path)
+        bpy.ops.wm.stl_import(filepath=file_path)
         result = f"Imported STL file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.x3d']:
@@ -143,11 +143,11 @@ try:
         result = f"Imported glTF file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.abc']:
-        bpy.ops.import_scene.alembic(filepath=file_path)
+        bpy.ops.wm.alembic_import(filepath=file_path)
         result = f"Imported Alembic file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.usd', '.usda', '.usdc', '.usdz']:
-        bpy.ops.import_scene.usd(filepath=file_path)
+        bpy.ops.wm.usd_import(filepath=file_path)
         result = f"Imported USD file: {{os.path.basename(file_path)}}"
 
     elif file_ext in ['.png', '.jpg', '.jpeg', '.tiff', '.tif', '.bmp', '.exr', '.hdr']:

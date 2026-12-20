@@ -150,7 +150,7 @@ async def batch_export_objects(
         elif {fmt!r} == 'fbx':
             bpy.ops.export_scene.fbx(filepath=out_path, use_selection=True)
         elif {fmt!r} == 'obj':
-            bpy.ops.export_scene.obj(filepath=out_path, use_selection=True)
+            bpy.ops.wm.obj_export(filepath=out_path, export_selected_objects=True)
         else:
             raise RuntimeError("Unsupported export_format: {fmt}")
         exported.append(out_path)

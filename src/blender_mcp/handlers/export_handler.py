@@ -337,19 +337,19 @@ async def export_scene_format(
 """
     elif fmt == "OBJ":
         export_op = f"""
-    bpy.ops.export_scene.obj(
+    bpy.ops.wm.obj_export(
         filepath=r"{output_path}",
-        use_selection=True,
-        use_mesh_modifiers={str(apply_modifiers).lower()},
+        export_selected_objects=True,
+        apply_modifiers={apply_modifiers!r},
         global_scale={global_scale},
     )
 """
     elif fmt == "STL":
         export_op = f"""
-    bpy.ops.export_mesh.stl(
+    bpy.ops.wm.stl_export(
         filepath=r"{output_path}",
-        use_selection=True,
-        use_mesh_modifiers={str(apply_modifiers).lower()},
+        export_selected_objects=True,
+        apply_modifiers={apply_modifiers!r},
         global_scale={global_scale},
     )
 """
