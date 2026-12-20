@@ -131,7 +131,7 @@ Extended guides: [docs/DOCUMENTATION_INDEX.md](docs/DOCUMENTATION_INDEX.md)
 
 **Dashboard** (optional): `.\start.ps1` → http://localhost:10848 — see [INSTALL.md](INSTALL.md#webapp-dashboard-optional).
 
-**Tauri desktop installer** (~15 MB, no Python required): `just build-native` — see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+**Desktop app** (webapp + server, about 34 MB, no Python needed): download `blender-mcp-<version>-setup.exe` from [Releases](https://github.com/sandraschi/blender-mcp/releases/latest). It is unsigned: on the SmartScreen warning choose **More info > Run anyway**. Building it yourself: see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Requirements
 
