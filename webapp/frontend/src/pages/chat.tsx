@@ -1,6 +1,7 @@
 import { Bot, Download, Eraser, MessageSquare, Send, Sparkles, User } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sendChatMessage } from "../api/mcp";
+import { PROD_API_BASE } from "../lib/api";
 
 const STORAGE_KEY = "blender-mcp-chat-history";
 const PERSONALITY_KEY = "blender-mcp-chat-personality";
@@ -92,7 +93,7 @@ export default function Chat() {
   useEffect(() => {
     (async () => {
       try {
-        const base = import.meta.env.DEV ? "/mcp" : "http://127.0.0.1:10849";
+        const base = import.meta.env.DEV ? "/mcp" : PROD_API_BASE;
         const r = await fetch(`${base}/api/skills`);
         if (r.ok) {
           const data = await r.json();

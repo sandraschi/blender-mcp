@@ -25,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Route, BrowserRouter as Router, Routes, useLocation } from "react-router-dom";
 import BlenderSessionControl from "./components/BlenderSessionControl";
 import { useZoom } from "./hooks/useZoom";
+import { PROD_API_BASE } from "./lib/api";
 import AddonManagerPage from "./pages/addon-manager";
 import AgentToolsPage from "./pages/agent-tools";
 import AIConstructor from "./pages/ai-constructor";
@@ -88,7 +89,7 @@ function ConnectionStatus() {
   );
 }
 
-const BACKEND_HEALTH_URL = import.meta.env.DEV ? "/api/v1/health" : "http://127.0.0.1:10849/api/v1/health";
+const BACKEND_HEALTH_URL = import.meta.env.DEV ? "/api/v1/health" : `${PROD_API_BASE}/api/v1/health`;
 
 const BACKOFF = [1, 2, 4, 8, 16, 30];
 

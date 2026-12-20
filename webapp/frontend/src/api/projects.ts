@@ -3,8 +3,10 @@
  * Backend: src/blender_mcp/projects/routes.py
  */
 
+import { PROD_API_BASE } from "../lib/api";
+
 /** Dev: Vite proxies /api to the backend. Prod (Tauri): direct URL. */
-const BASE = import.meta.env.DEV ? "" : "http://127.0.0.1:10849";
+const BASE = import.meta.env.DEV ? "" : PROD_API_BASE;
 
 export interface BuildRecord {
   ok: boolean;

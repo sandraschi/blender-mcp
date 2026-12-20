@@ -2,11 +2,13 @@
  * MCP API Client for Blender MCP WebApp
  *
  * Connects to the FastMCP backend via HTTP/WebSocket
- * Base URL: /mcp (proxied to backend port, e.g. 10849)
+ * Base URL: /mcp (proxied to the backend in dev; PROD_API_BASE in builds)
  */
 
+import { PROD_API_BASE } from "../lib/api";
+
 /** In dev (Vite): `/mcp` is proxied to backend. In prod (Tauri): direct URL. */
-const API_BASE = import.meta.env.DEV ? "/mcp" : "http://127.0.0.1:10849";
+const API_BASE = import.meta.env.DEV ? "/mcp" : PROD_API_BASE;
 
 interface HealthPayload {
   status: string;
@@ -212,7 +214,7 @@ export async function getLogsREST(params: {
   if (params.search) qs.set("search", params.search);
   if (params.since_minutes !== undefined) qs.set("since_minutes", String(params.since_minutes));
   if (params.limit !== undefined) qs.set("limit", String(params.limit));
-  const base = import.meta.env.DEV ? "/mcp" : "http://127.0.0.1:10849";
+  const base = import.meta.env.DEV ? "/mcp" : PROD_API_BASE;
   try {
     const r = await fetch(`${base}/api/v1/logs?${qs}`);
     if (!r.ok) return { success: false, error: `HTTP ${r.status}` };

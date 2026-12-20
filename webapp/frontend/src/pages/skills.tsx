@@ -1,5 +1,6 @@
 import { BookOpen, ChevronRight, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PROD_API_BASE } from "../lib/api";
 
 interface SkillInfo {
   uri: string;
@@ -15,7 +16,7 @@ export default function SkillsPage() {
   useEffect(() => {
     (async () => {
       try {
-        const base = import.meta.env.DEV ? "/mcp" : "http://127.0.0.1:10849";
+        const base = import.meta.env.DEV ? "/mcp" : PROD_API_BASE;
         const r = await fetch(`${base}/api/skills`);
         if (r.ok) {
           const data = await r.json();
@@ -32,7 +33,7 @@ export default function SkillsPage() {
     if (!selected) return;
     (async () => {
       try {
-        const base = import.meta.env.DEV ? "/mcp" : "http://127.0.0.1:10849";
+        const base = import.meta.env.DEV ? "/mcp" : PROD_API_BASE;
         const r = await fetch(`${base}/api/skills/${selected}`);
         if (r.ok) {
           const data = await r.json();
