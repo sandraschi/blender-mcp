@@ -311,6 +311,12 @@ from blender_mcp.projects.routes import routes as _project_routes
 
 asgi_app.router.routes.extend(_project_routes())
 
+# Backend-receipt oracle for the CUA smoke test
+from blender_mcp.request_log import RequestLogMiddleware, request_log_endpoint
+
+asgi_app.router.routes.append(Route("/api/v1/request-log", endpoint=request_log_endpoint, methods=["GET"]))
+asgi_app.add_middleware(RequestLogMiddleware)
+
 asgi_app.add_middleware(
     CORSMiddleware,
     allow_origins=[
