@@ -219,3 +219,6 @@ scripts/backup-repo.ps1
 
 # Project depot: user projects, built .blend files and renders (demo sources live in src/blender_mcp/demos)
 /projects/
+
+# CUA smoke evidence (local; the release gate reads cua-result.json from here)
+cua-reports/

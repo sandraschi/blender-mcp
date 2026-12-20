@@ -1,5 +1,50 @@
 # BUILD_LOG.md — blender-mcp NSIS Build Records
 
+## Build 2026-12-20 (v0.12.0) - released
+
+**Status:** Shipped. Release v0.12.0, tag at 94b2840 (artifacts built from 7dd785a;
+the only later change is one README line, in neither artifact). Release gate passed
+against the published release.
+
+### Pre-build audit (TAURI_PRODUCTION_PITFALLS A-J) - gaps fixed
+- Operator backend ran on the dev port 10849: now 11269 (WEBAPP_PORTS
+  blender-mcp-native), baked into the frontend via `VITE_API_BASE`; build.ps1 checks
+  backend.rs, CSP and the built bundle agree.
+- `csp: null` (blocks webview fetches): explicit CSP with `connect-src` 11269.
+- Bundled backend resolved bare-name first: now `resources/` first (section 13 row 19).
+- main.rs appended every event-loop tick to `C:\Temp\blender-events.log`: removed;
+  backend killed on `ExitRequested` as well as `Exit`.
+- Frozen backend could not find the bridge addon (Start Blender broken in the installed
+  app): spec ships `addon/`, session.py looks in `_MEIPASS` first.
+- `run_server.py`: `_datetime` and `mcp.types` eager imports.
+- `.gitignore` `lib/` hid `webapp/frontend/src/lib/api.ts` (never committed; clean
+  clones could not build the webapp).
+- CUA smoke v13 -> v18; `/api/v1/request-log` added for the backend-receipt proof.
+
+### Failures during the build and their fixes
+1. Rebuild failed: `PermissionError` removing `dist\blender-mcp-backend.exe`. The frozen
+   smoke test's `$testProc.Kill()` killed only the onefile bootloader; the child kept
+   the exe open (and squatted port 11999). Fixed: `taskkill /F /T`. Same line in 41
+   fleet build.ps1 files (BUG-104).
+2. CUA phase 3 "Backend not reachable", installed app exited -1 after ~2 s with no log.
+   `free_port()` name-killed `blender_mcp_native`, the app's own process (pitfalls
+   section 16 #8; the June build escaped it only because its binary was named
+   `blender-mcp-native`). Fixed: kill stale backends only.
+3. CUA install phase `WinError 2`: relative installer path with spaces; pass an
+   absolute path.
+4. mcpb pack pollution check failed on a `.bak` left in `mcpb/`; removed.
+
+### Cert Pipeline Status
+| Gate | Status |
+|------|--------|
+| ruff / format / pytest / tsc / biome / cargo check | pass |
+| Frontend build (code-split, 11269 baked in) | pass |
+| PyInstaller backend (31.6 MB) + frozen smoke | pass |
+| NSIS build (33.6 MB) | pass |
+| mcpb pack (2.5 MB, import isolation, AST, pollution, launch) | pass |
+| CUA smoke v18 on the shipped installer | 12/12, 23 pages, 160 backend requests, sha256 b8f242ba2fc4 |
+| check-release-gate.ps1 (published) | pass |
+
 ## Build 2026-06-25 (v0.10.0)
 
 **Status:** Pending
