@@ -24,7 +24,7 @@ against the published release.
 ### Failures during the build and their fixes
 1. Rebuild failed: `PermissionError` removing `dist\blender-mcp-backend.exe`. The frozen
    smoke test's `$testProc.Kill()` killed only the onefile bootloader; the child kept
-   the exe open (and squatted port 11999). Fixed: `taskkill /F /T`. Same line in 41
+   the exe open (and squatted port 11999). Fixed: `taskkill /F /T`. Same line in 40 other
    fleet build.ps1 files (BUG-104).
 2. CUA phase 3 "Backend not reachable", installed app exited -1 after ~2 s with no log.
    `free_port()` name-killed `blender_mcp_native`, the app's own process (pitfalls
