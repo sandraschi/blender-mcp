@@ -1,0 +1,122 @@
+/**
+ * Project depot + Blender session REST client.
+ * Backend: src/blender_mcp/projects/routes.py
+ */
+
+/** Dev: Vite proxies /api to the backend. Prod (Tauri): direct URL. */
+const BASE = import.meta.env.DEV ? "" : "http://127.0.0.1:10849";
+
+export interface BuildRecord {
+  ok: boolean;
+  kind: "build" | "thumbnail";
+  at: string;
+  seconds: number;
+  blender_version: string | null;
+  error: string | null;
+  log_tail: string;
+}
+
+export interface Project {
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  tags: string[];
+  source: "demo" | "user";
+  min_blender: string | null;
+  created: string | null;
+  updated: string | null;
+  has_build: boolean;
+  has_blend: boolean;
+  blend_path: string;
+  blend_bytes: number;
+  thumbnail_url: string | null;
+  exports: string[];
+  last_build: BuildRecord | null;
+  folder: string;
+  building: boolean;
+  build_source?: string | null;
+}
+
+export interface SessionStatus {
+  running: boolean;
+  bridge: boolean;
+  bridge_port: number;
+  started_here: boolean;
+  starting: boolean;
+  pid: number | null;
+  blender_processes: number;
+  log: string | null;
+  executable: string;
+  installed: boolean;
+  file: string | null;
+  dirty: boolean | null;
+  version: string | null;
+  objects: number | null;
+  scene: string | null;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    });
+  } catch (e) {
+    throw new ApiError(`Backend not reachable (${e instanceof Error ? e.message : "network error"})`, 0);
+  }
+  let body: { success?: boolean; data?: T; error?: string } = {};
+  try {
+    body = await res.json();
+  } catch {
+    // non-JSON answer
+  }
+  if (!res.ok || body.success === false) {
+    throw new ApiError(body.error ?? `HTTP ${res.status}`, res.status);
+  }
+  return body.data as T;
+}
+
+const json = (data: unknown) => JSON.stringify(data ?? {});
+
+export const projectsApi = {
+  list: () => request<{ root: string; projects: Project[] }>("/api/v1/projects"),
+  get: (slug: string) => request<Project>(`/api/v1/projects/${slug}`),
+  create: (data: { title: string; description?: string; category?: string; from_session?: boolean }) =>
+    request<Project>("/api/v1/projects", { method: "POST", body: json(data) }),
+  update: (slug: string, data: Partial<Pick<Project, "title" | "description" | "category" | "tags">>) =>
+    request<Project>(`/api/v1/projects/${slug}`, { method: "PATCH", body: json(data) }),
+  remove: (slug: string) => request<{ trashed_to: string }>(`/api/v1/projects/${slug}`, { method: "DELETE" }),
+  rebuild: (slug: string) =>
+    request<{ ok: boolean; build: BuildRecord; project: Project }>(`/api/v1/projects/${slug}/rebuild`, {
+      method: "POST",
+    }),
+  thumbnail: (slug: string) =>
+    request<{ ok: boolean; build: BuildRecord; project: Project }>(`/api/v1/projects/${slug}/thumbnail`, {
+      method: "POST",
+    }),
+  open: (slug: string, force = false) =>
+    request<{ session: SessionStatus & { action: string }; built: boolean }>(`/api/v1/projects/${slug}/open`, {
+      method: "POST",
+      body: json({ force }),
+    }),
+  duplicate: (slug: string, title?: string) =>
+    request<Project>(`/api/v1/projects/${slug}/duplicate`, { method: "POST", body: json({ title }) }),
+  restoreDemos: () => request<{ restored: string[] }>("/api/v1/projects/restore-demos", { method: "POST" }),
+  thumbnailSrc: (p: Project) => (p.thumbnail_url ? `${BASE}${p.thumbnail_url}` : null),
+};
+
+export const sessionApi = {
+  status: () => request<SessionStatus>("/api/v1/blender/session"),
+  start: () => request<SessionStatus & { action: string }>("/api/v1/blender/session/start", { method: "POST" }),
+  stop: () => request<SessionStatus>("/api/v1/blender/session/stop", { method: "POST" }),
+};

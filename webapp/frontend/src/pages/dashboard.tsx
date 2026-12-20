@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getBackendHealth, getDiagnostics, getStatus } from "../api/mcp";
 import { useTauri } from "../hooks/useTauri";
+import { useBlenderSession } from "../store/session";
 
 const RETRY_DELAYS = [1, 2, 4, 8, 16];
 
@@ -12,6 +13,9 @@ function retryDelay(attempt: number): number {
 
 export default function Dashboard() {
   const { isTauri, listen, invoke } = useTauri();
+  const session = useBlenderSession((s) => s.status);
+  const startBlender = useBlenderSession((s) => s.start);
+  const sessionBusy = useBlenderSession((s) => s.busy);
   const [health, setHealth] = useState<{
     ok: boolean;
     error?: string;
@@ -161,15 +165,45 @@ export default function Dashboard() {
 
         <div className="p-4 bg-card border border-border rounded-lg shadow-sm" data-testid="kpi-blender">
           <div className="flex items-center gap-3 mb-2">
-            <div className={`p-2 rounded-md ${status?.blender ? "bg-green-500/10" : "bg-amber-500/10"}`}>
-              <Cpu className={`w-5 h-5 ${status?.blender ? "text-green-500" : "text-amber-500"}`} />
+            <div className={`p-2 rounded-md ${session?.bridge ? "bg-green-500/10" : "bg-amber-500/10"}`}>
+              <Cpu className={`w-5 h-5 ${session?.bridge ? "text-green-500" : "text-amber-500"}`} />
             </div>
             <span className="font-medium text-muted-foreground">Blender</span>
           </div>
           <div className="text-2xl font-bold">
-            {status === null ? "..." : status.blender ? "Connected" : "Not running"}
+            {session === null
+              ? "..."
+              : session.bridge
+                ? "Running"
+                : session.starting
+                  ? "Starting..."
+                  : session.installed
+                    ? "Not running"
+                    : "Not installed"}
           </div>
-          <div className="text-sm text-muted-foreground mt-1">v{status?.version ?? "-"}</div>
+          <div
+            className="text-sm text-muted-foreground mt-1 truncate"
+            title={session?.file ?? session?.executable ?? ""}
+          >
+            {session === null
+              ? ""
+              : session.bridge
+                ? `${session.version ?? ""} - ${session.file ? session.file.split(/[\\/]/).pop() : "unsaved scene"}`
+                : session?.installed
+                  ? "Headless tools work without it; start it to watch."
+                  : "Install Blender 4.2+ or set BLENDER_EXECUTABLE"}
+          </div>
+          {session && !session.bridge && session.installed && (
+            <button
+              type="button"
+              onClick={() => void startBlender()}
+              disabled={sessionBusy || session.starting}
+              className="mt-3 px-3 py-1.5 text-sm font-medium bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-60"
+              data-testid="dashboard-start-blender"
+            >
+              Start Blender
+            </button>
+          )}
         </div>
 
         <div className="p-4 bg-card border border-border rounded-lg shadow-sm" data-testid="kpi-tools">

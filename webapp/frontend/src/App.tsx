@@ -4,6 +4,7 @@ import {
   Box,
   Clapperboard,
   Database,
+  FolderOpen,
   Layers,
   LayoutGrid,
   MessageSquare,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Route, BrowserRouter as Router, Routes, useLocation } from "react-router-dom";
+import BlenderSessionControl from "./components/BlenderSessionControl";
 import { useZoom } from "./hooks/useZoom";
 import AddonManagerPage from "./pages/addon-manager";
 import AgentToolsPage from "./pages/agent-tools";
@@ -36,6 +38,7 @@ import HelpPage from "./pages/help";
 import LogsPage from "./pages/logs";
 import MaterialStore from "./pages/material-store";
 import MeshColliderSplat from "./pages/mesh-collider-splat";
+import ProjectsPage from "./pages/projects";
 import RepositoryPage from "./pages/repository";
 import SceneExplorer from "./pages/scene-explorer";
 import ScriptConsole from "./pages/script-console";
@@ -46,6 +49,7 @@ import StoryboardPage from "./pages/storyboard";
 import VideoEditor from "./pages/video-editor";
 import VRPipeline from "./pages/vr-pipeline";
 import { useConnection } from "./store/connection";
+import { useSessionPolling } from "./store/session";
 
 function NavItem({ to, icon: Icon, label }: { to: string; icon: React.ElementType; label: string }) {
   const location = useLocation();
@@ -171,6 +175,7 @@ function Layout() {
   useZoom();
   useHealthPoll();
   useTauriConnectionBridge();
+  useSessionPolling();
   const { light, toggle } = useExperimentalTheme();
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden">
@@ -186,6 +191,7 @@ function Layout() {
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Creation</div>
           <NavItem to="/" icon={LayoutGrid} label="Dashboard" />
+          <NavItem to="/projects" icon={FolderOpen} label="Projects" />
           <NavItem to="/scene" icon={Layers} label="Scene Explorer" />
           <NavItem to="/construct" icon={Wand2} label="Construct" />
           <NavItem to="/constructor" icon={Box} label="AI Constructor" />
@@ -238,7 +244,7 @@ function Layout() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden bg-background">
         <header className="h-16 border-b border-border flex items-center px-6 bg-card/50 backdrop-blur justify-between">
-          <h2 className="text-lg font-semibold">Active Scene: Untitled.blend</h2>
+          <BlenderSessionControl />
           <div className="flex items-center space-x-4">
             <button
               type="button"
@@ -249,24 +255,13 @@ function Layout() {
             >
               {light ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
             </button>
-            <button
-              type="button"
-              className="px-3 py-1.5 text-sm font-medium bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 transition-colors"
-            >
-              Refresh Data
-            </button>
-            <button
-              type="button"
-              className="px-3 py-1.5 text-sm font-medium bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
-            >
-              Sync to Blender
-            </button>
           </div>
         </header>
 
         <main className="flex-1 overflow-y-auto">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/scene" element={<SceneExplorer />} />
             <Route path="/construct" element={<Construct />} />
             <Route path="/constructor" element={<AIConstructor />} />
