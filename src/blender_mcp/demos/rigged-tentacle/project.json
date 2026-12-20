@@ -1,0 +1,8 @@
+{
+  "title": "Rigged Tentacle",
+  "description": "A 6-bone armature skinned with smoothly blended bone weights and animated with a travelling wave (2 s loop), next to a squash-and-stretch bouncing ball. Press play in Blender.",
+  "category": "animation",
+  "tags": ["rigging", "armature", "keyframes", "squash-and-stretch"],
+  "min_blender": "4.2",
+  "thumbnail_frame": 14
+}
