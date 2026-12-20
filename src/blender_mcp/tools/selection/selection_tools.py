@@ -86,48 +86,28 @@ def _register_selection_tools():
                     return "material_name parameter required for material selection"
                 return await select_by_material(material_name=material_name, mode=mode)
 
-            elif operation == "select_all":
-                # Select all objects
-                script = """
+            elif operation in ("select_all", "select_none", "invert_selection"):
+                # select_set on view-layer objects: works headless and in the live window
+                # (bpy.ops.object.select_all needs a 3D-view context the bridge timer lacks).
+                rule = {"select_all": "True", "select_none": "False", "invert_selection": "not o.select_get()"}[
+                    operation
+                ]
+                script = f"""
 import bpy
-bpy.ops.object.select_all(action='SELECT')
-selected_count = len([obj for obj in bpy.context.selected_objects])
+for o in bpy.context.view_layer.objects:
+    o.select_set({rule})
+print("SELECTED_COUNT:" + str(len([o for o in bpy.context.view_layer.objects if o.select_get()])))
 """
-                from ..utils.blender_executor import get_blender_executor
+                from ...utils.blender_runtime import execute_bpy_script
 
-                executor = get_blender_executor()
-                result = await executor.execute_script(script)
-                len([obj for obj in result.split() if obj.isdigit()])  # Extract count from result if needed
-                logger.info("🎯 Selected all objects in scene")
-                return "Selected all objects in scene"
-
-            elif operation == "select_none":
-                # Deselect all objects
-                script = """
-import bpy
-bpy.ops.object.select_all(action='DESELECT')
-"""
-                from ..utils.blender_executor import get_blender_executor
-
-                executor = get_blender_executor()
-                result = await executor.execute_script(script)
-                logger.info("🎯 Deselected all objects")
-                return "Deselected all objects"
-
-            elif operation == "invert_selection":
-                # Invert selection
-                script = """
-import bpy
-bpy.ops.object.select_all(action='INVERT')
-selected_count = len([obj for obj in bpy.context.selected_objects])
-"""
-                from ..utils.blender_executor import get_blender_executor
-
-                executor = get_blender_executor()
-                result = await executor.execute_script(script)
-                # Try to extract the count from the result or use a default message
-                logger.info("🎯 Inverted object selection")
-                return "Inverted object selection"
+                run = await execute_bpy_script(script, script_name=f"selection_{operation}")
+                if not run.get("success"):
+                    return {"status": "ERROR", "operation": operation, "error": run.get("error")}
+                count = next(
+                    (int(ln.split(":", 1)[1]) for ln in run["output"].splitlines() if ln.startswith("SELECTED_COUNT:")),
+                    None,
+                )
+                return {"status": "SUCCESS", "operation": operation, "selected_count": count, "mode": run.get("mode")}
 
             else:
                 return f"Unknown selection operation: {operation}. Available: select_objects, select_by_type, select_by_material, select_all, select_none, invert_selection"

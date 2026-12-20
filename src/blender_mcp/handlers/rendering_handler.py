@@ -13,6 +13,7 @@ from blender_mcp.utils.blender_executor import BlenderExecutor
 
 from ..compat import *
 from ..decorators import blender_operation
+from ..utils.script_result import script_result
 
 # Initialize logger
 logger = logging.getLogger(__name__)
@@ -161,7 +162,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set render engine: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -313,7 +314,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to configure render layers: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -575,7 +576,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to setup post-processing: {e!s}")
         return {"status": "ERROR", "error": str(e)}

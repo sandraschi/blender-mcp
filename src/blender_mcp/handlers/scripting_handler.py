@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..decorators import blender_operation
+from ..utils.script_result import script_result
 
 logger = logging.getLogger(__name__)
 from ..utils.blender_executor import get_blender_executor
@@ -198,9 +199,9 @@ print(json.dumps(_result_data, default=str))
             if script_type == ScriptLanguage.PYTHON and output.strip():
                 result = json.loads(output)
                 return result
-            return {"status": "SUCCESS", "output": output}
+            return script_result(output)
         except json.JSONDecodeError:
-            return {"status": "SUCCESS", "output": output}
+            return script_result(output)
     except Exception as e:
         logger.error(f"Failed to execute script: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -354,7 +355,7 @@ except Exception as e:
         try:
             return json.loads(output)
         except json.JSONDecodeError:
-            return {"status": "SUCCESS", "output": output}
+            return script_result(output)
     except Exception as e:
         logger.error(f"Failed to create driver: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -424,7 +425,7 @@ except Exception as e:
         try:
             return json.loads(output)
         except json.JSONDecodeError:
-            return {"status": "SUCCESS", "output": output}
+            return script_result(output)
     except Exception as e:
         logger.error(f"Failed to create text block: {e!s}")
         return {"status": "ERROR", "error": str(e)}

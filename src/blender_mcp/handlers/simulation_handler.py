@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..compat import *
+from ..utils.script_result import script_result
 
 logger = logging.getLogger(__name__)
 from ..decorators import blender_operation
@@ -212,7 +213,7 @@ except Exception as e:
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to add simulation: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -384,7 +385,7 @@ except Exception as e:
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to bake simulation: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -466,7 +467,7 @@ except Exception as e:
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set simulation visibility: {e!s}")
         return {"status": "ERROR", "error": str(e)}

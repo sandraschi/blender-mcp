@@ -144,10 +144,8 @@ def _register_material_tools():
                 return await create_metal_material(
                     name=name,
                     metal_type=metal_type,
-                    base_color=color_tuple,
                     roughness=roughness,
-                    metallic=metallic,
-                    anisotropy=anisotropy,
+                    anisotropic=anisotropy,
                 )
             elif operation == "create_wood":
                 return await create_wood_material(
