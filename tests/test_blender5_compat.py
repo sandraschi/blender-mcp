@@ -39,8 +39,26 @@ def test_compat_prelude_is_prepended_once_and_compiles():
     assert once.count(PRELUDE_MARKER) == 1
     assert with_compat(once) == once
     compile(once, "<prelude>", "exec")
-    for helper in ("_mcp_strips", "_mcp_strips_all", "_mcp_fcurves", "_mcp_comp_tree", "_mcp_comp_output"):
+    for helper in (
+        "_mcp_strips",
+        "_mcp_strips_all",
+        "_mcp_fcurves",
+        "_mcp_comp_tree",
+        "_mcp_comp_output",
+        "_mcp_new_effect",
+        "_mcp_set_file_format",
+    ):
         assert f"def {helper}(" in once
+
+
+def test_prelude_makes_lowercase_bool_literals_valid():
+    """Handlers emit ``{str(flag).lower()}``; the prelude must make that Python."""
+    from blender_mcp.utils.bpy_compat import BPY_COMPAT_PRELUDE
+
+    ns: dict = {}
+    body = BPY_COMPAT_PRELUDE.replace("import bpy as _mcp_bpy", "_mcp_bpy = None")
+    exec(compile(body + "\nresult = (true, false)\n", "<prelude>", "exec"), ns)  # noqa: S102
+    assert ns["result"] == (True, False)
 
 
 def test_discovery_returns_empty_when_nothing_installed(tmp_path, monkeypatch):

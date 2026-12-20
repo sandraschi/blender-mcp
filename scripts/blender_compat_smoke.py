@@ -17,10 +17,69 @@ import argparse
 import asyncio
 import importlib
 import os
+import struct
+import subprocess
 import sys
+import tempfile
 import time
+import wave
+import zlib
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
+
+FIXTURES = Path(tempfile.gettempdir()) / "blender_mcp_smoke_fixtures"
+FIX_IMAGES = FIXTURES / "frames"
+FIX_WAV = FIXTURES / "tone.wav"
+FIX_MP4 = FIXTURES / "clip.mp4"
+FIX_RENDER = FIXTURES / "out" / "render.mp4"
+
+_MAKE_MP4 = """
+import bpy
+sc = bpy.context.scene
+sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 64, 64, 100
+sc.frame_start, sc.frame_end = 1, 6
+sc.render.engine = "BLENDER_WORKBENCH"
+if hasattr(sc.render.image_settings, "media_type"):
+    sc.render.image_settings.media_type = "VIDEO"
+sc.render.image_settings.file_format = "FFMPEG"
+sc.render.ffmpeg.format = "MPEG4"
+sc.render.ffmpeg.codec = "H264"
+sc.render.filepath = r"{path}"
+bpy.ops.render.render(animation=True)
+"""
+
+
+def _png(path: Path, rgb: tuple[int, int, int], size: int = 16) -> None:
+    """Write a solid-colour PNG without third-party deps."""
+    row = b"\x00" + bytes(rgb) * size
+    raw = zlib.compress(row * size)
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data))
+
+    ihdr = struct.pack("!IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", raw) + chunk(b"IEND", b""))
+
+
+def make_fixtures(blender: str) -> None:
+    """Create image frames, a WAV and (via Blender itself) a tiny MP4."""
+    FIX_IMAGES.mkdir(parents=True, exist_ok=True)
+    for i, rgb in enumerate([(255, 0, 0), (0, 255, 0), (0, 0, 255)], start=1):
+        _png(FIX_IMAGES / f"frame_{i:03d}.png", rgb)
+    with wave.open(str(FIX_WAV), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(22050)
+        w.writeframes(b"\x00\x10" * 22050)
+    if not FIX_MP4.exists():
+        script = FIXTURES / "make_mp4.py"
+        script.write_text(_MAKE_MP4.replace("{path}", str(FIX_MP4)))
+        subprocess.run([blender, "-b", "--factory-startup", "--python", str(script)], capture_output=True, timeout=300, check=False)
+        produced = sorted(FIXTURES.glob("clip.mp4*"))
+        if produced and not FIX_MP4.exists():
+            produced[0].rename(FIX_MP4)
+    print(f"fixtures: {FIXTURES} (mp4 {'ok' if FIX_MP4.exists() else 'MISSING'})")
 
 KEYED_CUBE = """
 import bpy
@@ -88,6 +147,11 @@ CASES: list[Case] = [
     Case("vse", "vse_handler", "set_transform", {"strip_name": "ColorA", "position_x": 10, "position_y": 5}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "get_timeline_info", {}, VSE_WITH_STRIPS),
     Case("vse", "vse_handler", "clear_vse", {}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "add_movie", {"filepath": str(FIX_MP4), "strip_name": "Clip"}),
+    Case("vse", "vse_handler", "add_sound", {"filepath": str(FIX_WAV), "strip_name": "Tone"}),
+    Case("vse", "vse_handler", "add_image_sequence", {"directory": str(FIX_IMAGES), "frame_start": 1, "frame_end": 3}),
+    Case("vse", "vse_handler", "add_scene", {"strip_name": "SceneStrip", "channel": 3}),
+    Case("vse", "vse_handler", "render_video", {"output_path": str(FIX_RENDER), "resolution_x": 64, "resolution_y": 64, "frame_end": 6}, VSE_WITH_STRIPS),
     # compositor (compositing_node_group in 5.x)
     Case("compositor", "compositor_handler", "enable_compositor", {}),
     Case("compositor", "compositor_handler", "add_compositor_node", {"node_type": "CompositorNodeBlur", "node_name": "Blur"}),
@@ -167,6 +231,7 @@ def main() -> int:
     ap.add_argument("--only", help="Run only this case group (animation, vse, compositor, ...)")
     args = ap.parse_args()
     os.environ["BLENDER_EXECUTABLE"] = args.blender
+    make_fixtures(args.blender)
     cases = [c for c in CASES if not args.only or c.group == args.only]
     return asyncio.run(_run(cases))
 

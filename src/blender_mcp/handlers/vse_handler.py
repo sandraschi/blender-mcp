@@ -46,16 +46,16 @@ try:
     scene = bpy.context.scene
     scene.frame_current = {frame}
 
-    bpy.ops.sequencer.movie_strip_add(
-        filepath=r"{filepath}",
-        frame_start={frame},
-        channel={channel},
-        fit_method='{fit_method}',
-        sound={str(include_audio).lower()}
+    col = _mcp_strips(seq)
+    base = "{strip_name}" or os.path.splitext(os.path.basename(r"{filepath}"))[0]
+    strip = col.new_movie(
+        name=base, filepath=r"{filepath}", channel={channel}, frame_start={frame}, fit_method='{fit_method}'
     )
-    strip = seq.active_strip
-    if "{strip_name}":
-        strip.name = "{strip_name}"
+    if {include_audio!r}:
+        try:
+            col.new_sound(name=base + "_audio", filepath=r"{filepath}", channel={channel} + 1, frame_start={frame})
+        except RuntimeError as audio_err:
+            print(f"NOTE: no audio stream added: {{audio_err}}")
     print(
         f"SUCCESS: Added movie strip '{{strip.name}}' "
         f"at frame {{strip.frame_start}} channel {{strip.channel}}"
@@ -93,14 +93,12 @@ try:
     scene = bpy.context.scene
     scene.frame_current = {frame}
 
-    bpy.ops.sequencer.sound_strip_add(
+    strip = _mcp_strips(seq).new_sound(
+        name="{strip_name}" or os.path.splitext(os.path.basename(r"{filepath}"))[0],
         filepath=r"{filepath}",
+        channel={channel},
         frame_start={frame},
-        channel={channel}
     )
-    strip = seq.active_strip
-    if "{strip_name}":
-        strip.name = "{strip_name}"
     print(
         f"SUCCESS: Added sound strip '{{strip.name}}' "
         f"at frame {{strip.frame_start}} channel {{strip.channel}}"
@@ -151,16 +149,15 @@ try:
     scene = bpy.context.scene
     scene.frame_current = {frame}
 
-    bpy.ops.sequencer.image_strip_add(
-        directory=r"{directory}",
-        files=files,
-        frame_start={frame},
+    strip = _mcp_strips(seq).new_image(
+        name="{strip_name}" or os.path.basename(r"{directory}"),
+        filepath=os.path.join(r"{directory}", files[0]["name"]),
         channel={channel},
-        fit_method='FIT'
+        frame_start={frame},
+        fit_method='FIT',
     )
-    strip = seq.active_strip
-    if "{strip_name}":
-        strip.name = "{strip_name}"
+    for extra in files[1:]:
+        strip.elements.append(extra["name"])
     strip.frame_final_start = {frame_start}
     strip.frame_final_end = {frame_end}
     print(
@@ -168,7 +165,7 @@ try:
         f"frames {{strip.frame_final_start}}-{{strip.frame_final_end}}"
     )
 except Exception as e:
-    print(f"ERROR: Failed to add image sequence: {{{{e}}}}")
+    print(f"ERROR: Failed to add image sequence: {{e}}")
     raise e
 """
         await _executor.execute_script(script, script_name="vse_add_image_sequence")
@@ -197,14 +194,9 @@ try:
 
     src_scene = bpy.data.scenes.get("{scene_name}") or scene
 
-    bpy.ops.sequencer.scene_strip_add(
-        frame_start={frame},
-        channel={channel},
-        scene=src_scene.name
+    strip = _mcp_strips(seq).new_scene(
+        name="{strip_name}" or src_scene.name, scene=src_scene, channel={channel}, frame_start={frame}
     )
-    strip = seq.active_strip
-    if "{strip_name}":
-        strip.name = "{strip_name}"
     print(
         f"SUCCESS: Added scene strip '{{strip.name}}' "
         f"from scene '{{src_scene.name}}'"
@@ -239,15 +231,7 @@ try:
     scene = bpy.context.scene
     scene.frame_current = {frame}
 
-    bpy.ops.sequencer.effect_strip_add(
-        frame_start={frame},
-        frame_end={frame + length},
-        channel={channel},
-        type='COLOR'
-    )
-    strip = seq.active_strip
-    if "{strip_name}":
-        strip.name = "{strip_name}"
+    strip = _mcp_new_effect(_mcp_strips(seq), "{strip_name}" or "Color", 'COLOR', {channel}, {frame}, {length})
     strip.color = ({r}, {g}, {b})
     print(
         f"SUCCESS: Added color strip '{{strip.name}}' "
@@ -285,15 +269,7 @@ try:
     scene = bpy.context.scene
     scene.frame_current = {frame}
 
-    bpy.ops.sequencer.effect_strip_add(
-        frame_start={frame},
-        frame_end={frame + length},
-        channel={channel},
-        type='TEXT'
-    )
-    strip = seq.active_strip
-    if "{strip_name}":
-        strip.name = "{strip_name}"
+    strip = _mcp_new_effect(_mcp_strips(seq), "{strip_name}" or "Text", 'TEXT', {channel}, {frame}, {length})
     strip.text = r"{text}"
     strip.font_size = {font_size}
     strip.location[0] = {location_x}
@@ -331,39 +307,24 @@ try:
     if not _mcp_strips(seq):
         raise Exception("No strips in timeline")
 
-    for s in _mcp_strips(seq):
-        s.select = False
-
     s1 = _mcp_strips(seq).get("{strip1_name}") if "{strip1_name}" else None
     s2 = _mcp_strips(seq).get("{strip2_name}") if "{strip2_name}" else None
 
     if "{strip1_name}" and not s1:
-        raise Exception(f"Strip not found: {{{{strip1_name}}}}")
+        raise Exception("Strip not found: {strip1_name}")
     if "{strip2_name}" and not s2:
-        raise Exception(f"Strip not found: {{{{strip2_name}}}}")
-
-    if s1:
-        s1.select = True
-    if s2:
-        s2.select = True
+        raise Exception("Strip not found: {strip2_name}")
 
     scene.frame_current = {frame}
-
-    bpy.ops.sequencer.effect_strip_add(
-        frame_start={frame},
-        frame_end={frame + length},
-        channel={channel},
-        type='{effect_type}'
+    strip = _mcp_new_effect(
+        _mcp_strips(seq), "{strip_name}" or "{effect_type}", '{effect_type}', {channel}, {frame}, {length}, s1, s2
     )
-    strip = seq.active_strip
-    if "{strip_name}":
-        strip.name = "{strip_name}"
     print(
-        f"SUCCESS: Added {{'{effect_type}'}} "
+        f"SUCCESS: Added {effect_type} "
         f"effect strip '{{strip.name}}'"
     )
 except Exception as e:
-    print(f"ERROR: Failed to add effect strip: {{{{e}}}}")
+    print(f"ERROR: Failed to add effect strip: {{e}}")
     raise e
 """
         await _executor.execute_script(script, script_name="vse_add_effect")
@@ -385,10 +346,7 @@ try:
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        for s in _mcp_strips(seq):
-            s.select = False
-        strip.select = True
-        bpy.ops.sequencer.delete()
+        _mcp_strips(seq).remove(strip)
         print(f"SUCCESS: Deleted strip '{strip_name}'")
 except Exception as e:
     print(f"ERROR: Failed to delete strip: {{e}}")
@@ -415,12 +373,7 @@ try:
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        for s in _mcp_strips(seq):
-            s.select = False
-        strip.select = True
-        scene = bpy.context.scene
-        scene.frame_current = {frame}
-        bpy.ops.sequencer.cut(frame={frame}, type='{cut_type}')
+        strip.split(frame={frame}, split_method='{cut_type}')
         print(f"SUCCESS: Cut strip '{strip_name}' at frame {frame}")
 except Exception as e:
     print(f"ERROR: Failed to cut strip: {{e}}")
@@ -466,14 +419,14 @@ try:
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        {chr(10).join("        " + op for op in ops)}
+{chr(10).join("        " + op for op in ops)}
         print(
             f"SUCCESS: Trimmed strip '{{strip.name}}' "
             f"start={{strip.frame_start}} end={{strip.frame_final_end}} "
             f"offs_s={{strip.frame_offset_start}} offs_e={{strip.frame_offset_end}}"
         )
 except Exception as e:
-    print(f"ERROR: Failed to trim strip: {{{{e}}}}")
+    print(f"ERROR: Failed to trim strip: {{e}}")
     raise e
 """
         result = await _executor.execute_script(script, script_name="vse_trim_strip")
@@ -510,13 +463,13 @@ try:
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        {chr(10).join("        " + op for op in ops)}
+{chr(10).join("        " + op for op in ops)}
         print(
             f"SUCCESS: Moved strip '{{strip.name}}' "
             f"to channel {{strip.channel}} frame {{strip.frame_start}}"
         )
 except Exception as e:
-    print(f"ERROR: Failed to move strip: {{{{e}}}}")
+    print(f"ERROR: Failed to move strip: {{e}}")
     raise e
 """
         result = await _executor.execute_script(script, script_name="vse_move_strip")
@@ -540,8 +493,8 @@ try:
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        strip.mute = {str(mute).lower()}
-        state = 'Muted' if {str(mute).lower()} else 'Unmuted'
+        strip.mute = {mute!r}
+        state = 'Muted' if {mute!r} else 'Unmuted'
         print(f"SUCCESS: {{state}} strip '{{strip.name}}'")
 except Exception as e:
     print(f"ERROR: Failed to mute strip: {{e}}")
@@ -568,8 +521,8 @@ try:
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        strip.lock = {str(lock).lower()}
-        state = 'Locked' if {str(lock).lower()} else 'Unlocked'
+        strip.lock = {lock!r}
+        state = 'Locked' if {lock!r} else 'Unlocked'
         print(f"SUCCESS: {{state}} strip '{{strip.name}}'")
 except Exception as e:
     print(f"ERROR: Failed to lock strip: {{e}}")
@@ -596,20 +549,23 @@ try:
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        for s in _mcp_strips(seq):
-            s.select = False
-        strip.select = True
-        bpy.context.scene.frame_current = strip.frame_start
-        bpy.ops.sequencer.effect_strip_add(type='SPEED')
-        speed_strip = seq.active_strip
+        speed_strip = _mcp_new_effect(
+            _mcp_strips(seq),
+            strip.name + "_speed",
+            'SPEED',
+            strip.channel + 1,
+            int(strip.frame_final_start),
+            int(strip.frame_final_duration),
+            strip,
+        )
+        speed_strip.speed_control = 'MULTIPLY'
         speed_strip.speed_factor = {speed_factor}
-        speed_strip.name = strip.name + "_speed"
         print(
             f"SUCCESS: Set speed {speed_factor}x "
             f"on strip '{{strip.name}}' via speed effect"
         )
 except Exception as e:
-    print(f"ERROR: Failed to set speed: {{{{e}}}}")
+    print(f"ERROR: Failed to set speed: {{e}}")
     raise e
 """
         await _executor.execute_script(script, script_name="vse_set_speed")
@@ -703,7 +659,7 @@ try:
             f"rot={{strip.transform.rotation}}"
         )
 except Exception as e:
-    print(f"ERROR: Failed to transform strip: {{{{e}}}}")
+    print(f"ERROR: Failed to transform strip: {{e}}")
     raise e
 """
         result = await _executor.execute_script(script, script_name="vse_set_transform")
@@ -795,7 +751,7 @@ try:
     scene.render.resolution_y = {resolution_y}
     scene.render.resolution_percentage = 100
     scene.render.fps = {fps}
-    scene.render.image_settings.file_format = '{file_format}'
+    _mcp_set_file_format(scene.render.image_settings, '{file_format}')
     scene.render.ffmpeg.format = '{container}'
     scene.render.ffmpeg.codec = '{codec}'
     scene.render.ffmpeg.constant_rate_factor = '{quality}'
@@ -816,7 +772,7 @@ try:
 
     print("SUCCESS: Video render complete!")
 except Exception as e:
-    print(f"ERROR: Failed to render video: {{{{e}}}}")
+    print(f"ERROR: Failed to render video: {{e}}")
     raise e
 """
         await _executor.execute_script(script, script_name="vse_render_video")
@@ -838,7 +794,9 @@ try:
     if scene.sequence_editor:
         seq = scene.sequence_editor
         count = len(_mcp_strips_all(seq))
-        seq.clear()
+        top = _mcp_strips(seq)
+        for s in list(top):
+            top.remove(s)
         print(f"SUCCESS: Cleared {count} strips from VSE")
     else:
         print("VSE_EMPTY: Nothing to clear")

@@ -20,6 +20,12 @@ PRELUDE_MARKER = "# --- blender-mcp bpy compat prelude ---"
 BPY_COMPAT_PRELUDE = f'''{PRELUDE_MARKER}
 import bpy as _mcp_bpy
 
+# Many handlers template booleans as ``{{str(flag).lower()}}``, which emits JSON-style
+# ``true``/``false`` into Python (about 160 sites in 14 handlers, NameError on every
+# Blender version). Aliasing them here makes those scripts valid without touching
+# sites where the lowercase text sits inside a string literal on purpose.
+true, false = True, False
+
 
 def _mcp_strips(ed):
     """Top-level strips of a sequence editor (5.x ``strips``, older ``sequences``)."""
@@ -29,6 +35,25 @@ def _mcp_strips(ed):
 def _mcp_strips_all(ed):
     """All strips including meta contents (5.x ``strips_all``, older ``sequences_all``)."""
     return ed.strips_all if hasattr(ed, "strips_all") else ed.sequences_all
+
+
+def _mcp_new_effect(col, name, effect_type, channel, frame_start, length, input1=None, input2=None):
+    """``new_effect`` across versions: 5.x takes ``length``/``input1``/``input2``,
+    4.x takes ``frame_end``/``seq1``/``seq2``. Inputs are passed only when given."""
+    params = {{p.identifier for p in col.bl_rna.functions["new_effect"].parameters}}
+    kw = {{"name": name, "type": effect_type, "channel": channel, "frame_start": frame_start}}
+    if "length" in params:
+        kw["length"] = length
+    else:
+        kw["frame_end"] = frame_start + length
+    first, second = ("input1", "input2") if "input1" in params else ("seq1", "seq2")
+    if input1 is not None:
+        kw[first] = input1
+    if input2 is not None:
+        kw[second] = input2
+    if input1 is not None and "length" in params:
+        kw.pop("length")  # effects with inputs take their length from the inputs
+    return col.new_effect(**kw)
 
 
 def _mcp_fcurves(anim_data):
@@ -72,6 +97,13 @@ def _mcp_comp_output(tree):
         tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
     node = next((n for n in tree.nodes if n.type == "GROUP_OUTPUT"), None)
     return node or tree.nodes.new("NodeGroupOutput")
+
+
+def _mcp_set_file_format(image_settings, file_format):
+    """Set an output file format; 5.x needs ``media_type='VIDEO'`` before ``FFMPEG``."""
+    if hasattr(image_settings, "media_type"):
+        image_settings.media_type = "VIDEO" if file_format == "FFMPEG" else "IMAGE"
+    image_settings.file_format = file_format
 
 
 def _mcp_eevee_engine():

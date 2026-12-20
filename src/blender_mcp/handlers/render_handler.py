@@ -83,7 +83,7 @@ try:
     scene.render.resolution_x = {resolution_x}
     scene.render.resolution_y = {resolution_y}
     scene.render.resolution_percentage = 100
-    scene.render.image_settings.file_format = '{format}'
+    _mcp_set_file_format(scene.render.image_settings, '{format}')
 
     # Ensure output directory exists
     os.makedirs(r"{output_dir}", exist_ok=True)
