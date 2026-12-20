@@ -5,6 +5,7 @@ Provides tools for creating armatures and character rigging systems.
 """
 
 import logging
+from typing import Any
 
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
@@ -49,7 +50,7 @@ def _register_rigging_tools():
         # Humanoid mapping params
         mapping_preset: str = "VRCHAT",
         auto_rename: bool = True,
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         PORTMANTEAU PATTERN RATIONALE:
         Consolidates 11 related rigging operations into single interface. Prevents tool explosion while maintaining

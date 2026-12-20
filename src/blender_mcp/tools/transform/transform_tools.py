@@ -4,6 +4,8 @@ Transform tools for Blender MCP.
 Provides tools for positioning, rotating, and scaling objects.
 """
 
+from typing import Any
+
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
 
@@ -31,7 +33,7 @@ def _register_transform_tools():
         scale_z: float = 1.0,
         space: str = "WORLD",
         relative: bool = False,
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         Transform objects in 3D space.
 

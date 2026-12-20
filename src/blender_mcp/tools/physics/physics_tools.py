@@ -4,6 +4,8 @@ Physics tools for Blender MCP.
 Provides tools for rigid body, cloth, soft body, and fluid simulations.
 """
 
+from typing import Any
+
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
 
@@ -28,7 +30,7 @@ def _register_physics_tools():
         collision_shape: str = "MESH",
         damping_linear: float = 0.04,
         damping_angular: float = 0.1,
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         Enable and configure physics simulations for objects.
 

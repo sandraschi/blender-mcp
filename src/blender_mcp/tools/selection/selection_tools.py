@@ -5,6 +5,7 @@ Provides tools for selecting objects and elements in Blender scenes.
 """
 
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ def _register_selection_tools():
         material_name: str = "",
         mode: str = "REPLACE",
         active_object: str = "",
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         Select objects and elements in Blender scenes.
 

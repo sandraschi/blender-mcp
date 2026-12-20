@@ -1,6 +1,7 @@
 """Grease Pencil 2D animation tools for Blender MCP."""
 
 import logging
+from typing import Any
 
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
@@ -44,7 +45,7 @@ def _register_grease_pencil_tools():
         interpolation_frames: int = 5,
         from_layer: str = "",
         to_layer: str = "",
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         PORTMANTEAU RATIONALE:
         Consolidates 12 Grease Pencil 2D animation operations into a single tool.

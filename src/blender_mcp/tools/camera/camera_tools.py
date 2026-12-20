@@ -5,6 +5,7 @@ Provides tools for creating and controlling cameras in Blender scenes.
 """
 
 import logging
+from typing import Any
 
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
@@ -32,7 +33,7 @@ def _register_camera_tools():
         fov: float | None = None,
         clip_start: float = 0.1,
         clip_end: float = 1000.0,
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         Create and control cameras in Blender scenes.
 

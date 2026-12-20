@@ -4,6 +4,8 @@ UV tools for Blender MCP.
 Provides tools for UV mapping, unwrapping, and texture coordinate management.
 """
 
+from typing import Any
+
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
 
@@ -22,7 +24,7 @@ def _register_uv_tools():
         object_name: str = "",
         unwrap_method: str = "ANGLE_BASED",
         margin: float = 0.001,
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         Manage UV mapping and texture coordinates.
 

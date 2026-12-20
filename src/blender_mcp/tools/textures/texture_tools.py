@@ -4,6 +4,8 @@ Texture creation and management tools for Blender MCP.
 Provides tools for creating procedural and image-based textures.
 """
 
+from typing import Any
+
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
 
@@ -26,7 +28,7 @@ def _register_texture_tools():
         image_path: str = "",
         material_name: str = "",
         object_name: str = "",
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         Create and manage textures in Blender.
 

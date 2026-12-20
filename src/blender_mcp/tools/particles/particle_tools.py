@@ -4,6 +4,8 @@ Particle tools for Blender MCP.
 Provides tools for creating particle systems and effects.
 """
 
+from typing import Any
+
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
 
@@ -26,7 +28,7 @@ def _register_particle_tools():
         end_frame: int = 250,
         emission_rate: int = 100,
         particle_size: float = 0.05,
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         Create and manage particle systems and effects.
 

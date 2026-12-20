@@ -6,6 +6,7 @@ Provides tools for importing various file formats into Blender.
 
 import asyncio
 import logging
+from typing import Any
 
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
@@ -34,7 +35,7 @@ def _register_import_tools():
         cad_conversion_tool: str = "auto",  # auto, mayo, freecad, online
         mesh_quality: str = "medium",  # low, medium, high
         cad_scale_factor: float = 1.0,
-    ) -> str:
+    ) -> dict[str, Any] | str:
         """
         Import 3D files into Blender scenes.
 
