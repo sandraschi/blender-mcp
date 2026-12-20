@@ -44,16 +44,20 @@ If Blender is missing, set `BLENDER_EXECUTABLE` ([Configuration](docs/CONFIGURAT
 
 The bridge addon lets you **watch** the agent build in Blender and enables viewport screenshots via a live session.
 
+**Started from blender-mcp (no install step):** MCP tool `blender_session` → `start`, or **Start Blender** / **Open in Blender** in the webapp. The window opens with the bridge addon already loaded and started (port 11267).
+
+**A Blender you start yourself** needs the addon installed once:
+
 1. Download [blender_bridge_addon.py](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) (also in [addon/](addon/blender_bridge_addon.py) in this repo)
 2. Start HTTP MCP: `.\start.ps1` or `uv run blender-mcp --http --port 10849`
-3. MCP tool `blender_session` → `start` (opens Blender GUI)
-4. In Blender:
+3. In Blender:
    - **Edit → Preferences → Add-ons → Install** → select `blender_bridge_addon.py`
    - Enable **Blender MCP Bridge**
    - **Properties → Scene → Blender MCP Bridge → Start Bridge**
-5. Use `blender_render` → `screenshot_viewport` for vision feedback
 
-Without the bridge, tools fall back to headless Blender execution.
+While the bridge answers, every tool runs in that window: changes show up live, carry over between calls, and each call is one undo step (Ctrl+Z, or `blender_session` → `undo`). Use `blender_render` → `screenshot_viewport` for vision feedback. To try it, run the **hands-on tour** on the webapp's Projects page (or `blender_session` → `tour_start`, then `tour_step`).
+
+Without the bridge, tools fall back to headless Blender execution (a fresh factory scene per call). `BLENDER_MCP_LIVE_SESSION=0` keeps tools headless even with a window open.
 
 ---
 

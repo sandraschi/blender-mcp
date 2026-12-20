@@ -59,8 +59,13 @@ Other install methods (npx mcpb, manual config, developer setup): **[INSTALL.md]
 | **Headless (default)** | `blender --background` subprocess | Batch export, CI, agents without a display; VSE, geonodes, most mesh ops |
 | **Live GUI (optional)** | Blender + [bridge addon](addon/blender_bridge_addon.py) | Watch the agent build; viewport screenshots; sculpt with live feedback |
 | **Per-tool override** | `prefer_session=False` | Batch jobs force headless even if bridge is connected |
+| **Global override** | `BLENDER_MCP_LIVE_SESSION=0` | Never use an open window (the smoke and probe scripts set this) |
 
 **You do not need to open Blender's UI** for most MCP tools — the server spawns headless Blender automatically and falls back from live session when no bridge is connected.
+
+While a bridged window is open (`blender_session` start, or **Start Blender** / **Open in Blender** in the webapp), every tool runs in it: you see each change, state carries over from call to call, and each call is one undo step (Ctrl+Z, or `blender_session` undo). Headless runs start from a factory scene each time, so they suit one-shot jobs (build, export, render), not step-by-step editing.
+
+**Hands-on tour**: the webapp's Projects page has a tour of 12 real tool calls (floor, Suzanne, subdivision, gold metal, lights, aimed camera, a 360 degree spin) that you step through while watching the Blender window, then save to the project depot. Agents get the same with `blender_session` `tour_start` / `tour_step` / `tour_run`.
 
 Install [Blender](https://www.blender.org/download/) separately; it is never bundled. Override path with `BLENDER_EXECUTABLE`.
 
@@ -136,7 +141,7 @@ Extended guides: [docs/DOCUMENTATION_INDEX.md](docs/DOCUMENTATION_INDEX.md)
 ## Requirements
 
 - **Claude Desktop** (or any MCP client for manual config)
-- **Blender 4.2+** (smoke-tested on 4.4 and 5.3; Grease Pencil tools need 4.3+) - installed separately, never bundled; the newest installed version is found automatically, override with `BLENDER_EXECUTABLE`
+- **Blender 4.2+** (smoke-tested on 4.4 and 5.3; Grease Pencil tools need 4.3+; API renames such as the 5.1 VSE strip handles `frame_final_start/end` -> `left_handle/right_handle`, whose old names go in 6.0, are bridged in `utils/bpy_compat.py`) - installed separately, never bundled; the newest installed version is found automatically, override with `BLENDER_EXECUTABLE`
 - **LLM (optional)** — Ollama, LM Studio, or cloud API for script generation; see [INSTALL.md](INSTALL.md)
 - **OS:** Windows, macOS, Linux
 - **Python 3.12+** — only for Options C/D (clone-from-source)

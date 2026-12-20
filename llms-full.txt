@@ -3,6 +3,24 @@
 
 Generated on: 2026-07-14 23:58:40 (base harvest; delta section below is current as of 2026-10-09)
 
+## Server surface - delta update 2026-12-20 (v0.12.0 + unreleased)
+
+- Live window routing: while a Blender window with the bridge addon answers on port 11267,
+  every tool's script runs in that window (state persists, one undo step per call);
+  otherwise headless from a factory scene. `BLENDER_MCP_LIVE_SESSION=0` forces headless.
+- `blender_session` ops: status, start, stop, run_script, demo, undo, redo, tour_steps,
+  tour_start, tour_step, tour_run (hands-on tour: 12 real tool calls in the window).
+- REST: project depot `/api/v1/projects` (GET list, POST create incl. `from_session`,
+  GET/PATCH/DELETE `/{slug}`, POST `/{slug}/open|rebuild|thumbnail|duplicate`,
+  POST `/restore-demos`); session `/api/v1/blender/session` (GET, POST start/stop);
+  tour `/api/v1/tour` (GET, POST prepare/step/run).
+- Handler results carry the status the Blender script printed (errors are no longer
+  reported as SUCCESS); tools return dicts where they declare `dict | str`.
+- VSE strip in/out frames: `left_handle`/`right_handle` on Blender 5.1+,
+  `frame_final_start/end` before (old names removed in 6.0), via `bpy_compat` helpers.
+- Native Blender 5.3 Gaussian-splat import; geometry-nodes modifier `input_values`;
+  boolean `solver` (EXACT, FLOAT/FAST, MANIFOLD on 4.5+).
+
 ## Server surface — delta update 2026-10-09 (v0.11.1, 72+ MCP tools)
 
 - MCP self-termination: `blender_shutdown` (confirm-gated, DESTRUCTIVE).

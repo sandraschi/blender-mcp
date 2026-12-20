@@ -559,7 +559,12 @@ class HelpSystem:
             FunctionInfo(
                 name="blender_vse",
                 category="Video Editing",
-                description="Full Video Sequence Editor: add/edit video/audio/image strips, apply effects, render video files.",
+                description=(
+                    "Full Video Sequence Editor: add/edit video/audio/image strips, apply effects, render video files. "
+                    "Strip in/out frames use left_handle/right_handle on Blender 5.1+ and frame_final_start/end on "
+                    "older versions (renamed in 5.1, old names removed in 6.0); list_strips reports them as "
+                    "frame_final_start/frame_final_end on every version."
+                ),
                 parameters=[
                     ParameterInfo(
                         "operation",
@@ -585,6 +590,34 @@ class HelpSystem:
                 ],
                 returns="str: Operation result with details",
                 example="blender_vse(operation='add_movie', filepath='C:/video/clip.mp4', channel=1, frame=1)",
+            )
+        )
+
+        # Live Blender window
+        self._add_function(
+            FunctionInfo(
+                name="blender_session",
+                category="Live Session",
+                description=(
+                    "Drive a live Blender window. While a window with the bridge is open, every blender_* tool runs "
+                    "in it (changes are visible, state persists between calls, one undo step per call); without one, "
+                    "tools run headless from a factory scene. BLENDER_MCP_LIVE_SESSION=0 keeps tools headless. "
+                    "Includes the hands-on tour: 12 real tool calls stepped through in the window."
+                ),
+                parameters=[
+                    ParameterInfo(
+                        "operation",
+                        "str",
+                        "'status'",
+                        "status | start | stop | run_script | demo | undo | redo | tour_steps | tour_start | tour_back | "
+                        "tour_step | tour_run",
+                    ),
+                    ParameterInfo("blend_file", "str", "", "start: .blend file to open"),
+                    ParameterInfo("script", "str", "", "run_script: Python code to run in the window"),
+                    ParameterInfo("force", "bool", "False", "start / tour_start: discard unsaved changes"),
+                ],
+                returns="Dict: success, message and operation fields (tour ops include steps and results)",
+                example="blender_session(operation='start'); blender_session(operation='tour_start')",
             )
         )
 

@@ -9,6 +9,10 @@ Environment variables and Claude Desktop config for blender-mcp.
 | `BLENDER_EXECUTABLE` | Auto-detected common paths | Path to `blender.exe` or `blender` binary |
 | `BLENDER_PATH` | — | Legacy alias checked by CLI status |
 | `BLENDER_ADDONS_PATH` | User addons folder | Override Blender addons directory |
+| `BLENDER_MCP_LIVE_SESSION` | `1` | `0` keeps every tool headless even when a bridged Blender window is open (explicit `blender_session` window operations still reach it) |
+| `BLENDER_BRIDGE_PORT` | `11267` | TCP port of the bridge addon in a live Blender window |
+| `BLENDER_BRIDGE_HOST` | `127.0.0.1` | Host of the bridge addon |
+| `BLENDER_MCP_PROJECTS_DIR` | `projects/` in a checkout, else `~/.blender-mcp/projects` | Project depot folder |
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | Ollama API (script generation, model list) |
 | `OPENAI_API_BASE` | — | Cloud or vLLM OpenAI-compatible endpoint (Tier B weak-PC path) |
 | `OPENAI_API_KEY` | — | API key for cloud / vLLM when required |

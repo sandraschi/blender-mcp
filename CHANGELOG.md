@@ -1,5 +1,39 @@
 ## [Unreleased]
 
+### Added
+- **Live window for every tool.** While a Blender window with the bridge is open, the
+  executor runs each tool's script there (67 handler modules used to start a fresh headless
+  Blender every call: nothing showed in the window and nothing persisted between calls).
+  One undo step per call; `BLENDER_MCP_LIVE_SESSION=0` turns it off.
+- **Hands-on tour**: 12 real MCP tool calls, run one at a time in the window. Webapp Projects
+  page panel (Start, Back, Next step, Run the rest, Pause, Save to depot); REST `/api/v1/tour`
+  (`prepare`, `step`, `back`, `run`, `pause`); MCP `blender_session` `tour_steps` / `tour_start` /
+  `tour_step` / `tour_run` / `tour_back`. Back undoes the last step in Blender; Pause stops a
+  run after the step in progress.
+- `blender_session` `undo` / `redo`; `start`/`stop`/`status` now use the bridged window
+  (addon loaded at startup, no install step).
+- `scripts/tool_result_probe.py`: calls every tool once through a real MCP client.
+- Native Blender 5.3 Gaussian-splat import, geometry-nodes modifier inputs, boolean solver.
+
+### Fixed
+- **Bridge addon**: the result slot was reset after the task was handed to the main thread, so a
+  fast main thread could have its result wiped. Reload the addon in a Blender you started yourself.
+- **Tour start**: waits until Blender has actually reloaded the empty scene (step 1 raced the
+  reload), and retries while a just-started window is not yet running code.
+- **`BLENDER_MCP_LIVE_SESSION=0`** now also covers tools that call `execute_bpy_script`
+  directly (`blender_selection` ran in the open window despite it).
+- Handlers reported `SUCCESS` whatever the script printed (BUG-103 pattern, 60 sites in 14
+  handlers); they now return the status the script printed (a missing import file is an error).
+- 10 tools declared `-> str` but returned dicts; validating MCP clients rejected them (BUG-105).
+- `blender_materials`: `create_metal` (wrong keyword arguments) and `assign_to_object`
+  (generated script raised NameError) failed on every call.
+- `blender_selection` `select_all`/`select_none`/`invert_selection` imported a missing module.
+- `blender_physics`: every non-cloth call raised `KeyError 'pin_group'`.
+- `blender_particles` `create_particle_system` only added a system when one already existed.
+- `blender_camera` ignored `target_location`; `create_plane` ignored `scale`;
+  `set_active_scene` failed outside a window context.
+- VSE: `left_handle`/`right_handle` where Blender has them (`frame_final_*` goes in 6.0).
+
 ## [0.12.0] - 2026-12-20
 
 ### Added
