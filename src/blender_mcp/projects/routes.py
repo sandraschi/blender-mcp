@@ -14,7 +14,7 @@ from starlette.routing import Route
 
 from blender_mcp.projects import depot, llm, prompt, runner, session, tour
 from blender_mcp.projects.stepper import call_tool, failed
-from blender_mcp.utils import tripo
+from blender_mcp.utils import asset_sources, keys, tripo
 
 logger = logging.getLogger(__name__)
 
@@ -271,12 +271,48 @@ async def tripo_import(request: Request) -> Any:
     path = tripo.local_file(task_id, "model")
     if path is None:
         path = Path((await tripo.download(task_id))["path"])
+    return {"task_id": task_id, **await _import_into_blender(path)}
+
+
+async def _import_into_blender(path: Path) -> dict[str, Any]:
+    """A downloaded model file into the open Blender window, through blender_import."""
     fmt = path.suffix.lstrip(".").lower() or "glb"
     result = await call_tool("blender_import", {"operation": f"import_{fmt}", "filepath": str(path)})
     why = failed(result)
     if why:
         raise depot.DepotError(f"Import failed: {why}", 502)
-    return {"task_id": task_id, "path": str(path), "result": result}
+    return {"path": str(path), "result": result}
+
+
+async def key_get(request: Request) -> Any:
+    return keys.status(request.path_params["service"])
+
+
+async def key_put(request: Request) -> Any:
+    return keys.save(request.path_params["service"], str((await _body(request)).get("key") or ""))
+
+
+async def assets_search(request: Request) -> Any:
+    q = request.query_params
+    return await asset_sources.search(q.get("source", "polyhaven"), q.get("q", ""))
+
+
+async def assets_downloaded(request: Request) -> Any:
+    return asset_sources.downloaded_ids(request.path_params["source"])
+
+
+async def assets_download(request: Request) -> Any:
+    pp = request.path_params
+    return await asset_sources.download(pp["source"], pp["asset_id"], await _body(request))
+
+
+async def assets_import(request: Request) -> Any:
+    """Into the open Blender window (downloads first if needed)."""
+    pp = request.path_params
+    have = asset_sources.local(pp["source"], pp["asset_id"]) or await asset_sources.download(
+        pp["source"], pp["asset_id"], await _body(request)
+    )
+    return {"source": pp["source"], "id": pp["asset_id"], **await _import_into_blender(Path(have["path"]))}
 
 
 async def tripo_thumb(request: Request) -> Any:
@@ -318,6 +354,12 @@ def routes() -> list[Route]:
         Route("/api/v1/build/skip", _guard(build_skip), methods=["POST"]),
         Route("/api/v1/build/pause", _guard(build_pause), methods=["POST"]),
         Route("/api/v1/build/review", _guard(build_review), methods=["POST"]),
+        Route("/api/v1/keys/{service}", _guard(key_get), methods=["GET"]),
+        Route("/api/v1/keys/{service}", _guard(key_put), methods=["PUT"]),
+        Route("/api/v1/assets/search", _guard(assets_search), methods=["GET"]),
+        Route("/api/v1/assets/{source}/downloaded", _guard(assets_downloaded), methods=["GET"]),
+        Route("/api/v1/assets/{source}/{asset_id}/download", _guard(assets_download), methods=["POST"]),
+        Route("/api/v1/assets/{source}/{asset_id}/import", _guard(assets_import), methods=["POST"]),
         Route("/api/v1/tripo/key", _guard(tripo_key_get), methods=["GET"]),
         Route("/api/v1/tripo/key", _guard(tripo_key_put), methods=["PUT"]),
         Route("/api/v1/tripo/balance", _guard(tripo_balance), methods=["GET"]),

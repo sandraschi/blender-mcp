@@ -14,7 +14,6 @@ the webapp (``~/.blender-mcp/keys.json``). It is never sent back to a client.
 from __future__ import annotations
 
 import json
-import os
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,10 +22,10 @@ from typing import Any
 import httpx
 
 from blender_mcp.projects.depot import DepotError, depot_root, now_iso
+from blender_mcp.utils import keys
 
 BASE = "https://openapi.tripo3d.ai/v3"
 MODEL = "v3.1-20260211"  # Tripo's recommended H-series model; v2.5 was retired 2026-12-01
-KEY_FILE = Path.home() / ".blender-mcp" / "keys.json"
 DONE = {"success"}
 FAILED = {"failed", "cancelled", "banned", "expired"}
 _TASK_ID = re.compile(r"^[A-Za-z0-9_-]{6,80}$")
@@ -35,43 +34,19 @@ _TASK_ID = re.compile(r"^[A-Za-z0-9_-]{6,80}$")
 # -- key -----------------------------------------------------------------------
 
 
-def _saved_keys() -> dict[str, str]:
-    try:
-        data = json.loads(KEY_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def api_key() -> str | None:
     """TRIPO_API_KEY wins; otherwise the key saved from the webapp."""
-    return os.getenv("TRIPO_API_KEY", "").strip() or _saved_keys().get("tripo") or None
+    return keys.get("tripo")
 
 
 def key_status() -> dict[str, Any]:
     """Whether a key is set and where from; only its last 4 characters."""
-    env = os.getenv("TRIPO_API_KEY", "").strip()
-    key = api_key()
-    return {
-        "configured": bool(key),
-        "source": "env" if env else ("saved" if key else None),
-        "hint": f"...{key[-4:]}" if key else None,
-    }
+    return keys.status("tripo")
 
 
 def save_key(key: str) -> dict[str, Any]:
     """Save (or with an empty key, remove) the webapp key. The env var still wins."""
-    key = key.strip()
-    if key and not re.fullmatch(r"[A-Za-z0-9_\-.]{16,200}", key):
-        raise DepotError("That does not look like a Tripo API key (copy it from the Tripo console).", 400)
-    keys = _saved_keys()
-    if key:
-        keys["tripo"] = key
-    else:
-        keys.pop("tripo", None)
-    KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
-    KEY_FILE.write_text(json.dumps(keys, indent=2), encoding="utf-8")
-    return key_status()
+    return keys.save("tripo", key)
 
 
 # -- HTTP ----------------------------------------------------------------------

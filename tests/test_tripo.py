@@ -9,14 +9,14 @@ import httpx
 import pytest
 
 from blender_mcp.projects.depot import DepotError
-from blender_mcp.utils import tripo
+from blender_mcp.utils import keys, tripo
 
 TASK = "a1b2c3d4-0000-4000-8000-000000000001"
 
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
-    monkeypatch.setattr(tripo, "KEY_FILE", tmp_path / "keys.json")
+    monkeypatch.setattr(keys, "KEY_FILE", tmp_path / "keys.json")
     monkeypatch.setenv("BLENDER_MCP_PROJECTS_DIR", str(tmp_path / "depot"))
     monkeypatch.delenv("TRIPO_API_KEY", raising=False)
 
@@ -34,7 +34,11 @@ def _mock_http(monkeypatch, handler):
 class TestKey:
     def test_saved_key_is_masked_and_env_wins(self, monkeypatch):
         st = tripo.save_key("tsk_abcdefghijklmnop1234")
-        assert st == {"configured": True, "source": "saved", "hint": "...1234"}
+        assert {k: st[k] for k in ("configured", "source", "hint")} == {
+            "configured": True,
+            "source": "saved",
+            "hint": "...1234",
+        }
         assert "abcdef" not in json.dumps(tripo.key_status())
         monkeypatch.setenv("TRIPO_API_KEY", "tsk_fromenvironment9999")
         assert tripo.api_key() == "tsk_fromenvironment9999" and tripo.key_status()["source"] == "env"
