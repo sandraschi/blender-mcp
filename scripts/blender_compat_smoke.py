@@ -239,6 +239,24 @@ CASES: list[Case] = [
     Case("rendering", "rendering_handler", "setup_post_processing", {"use_dof": True, "use_motion_blur": True}),
     Case("rendering", "rendering_handler", "configure_render_layers", {"layer_name": "Beauty"}),
     Case("rendering", "rendering_handler", "set_render_engine", {"engine": "WORKBENCH"}),
+    # materials (Principled BSDF socket names, shadow_method removed in 4.2)
+    *[
+        Case("materials", "material_handler", fn)
+        for fn in (
+            "create_fabric_material",
+            "create_metal_material",
+            "create_wood_material",
+            "create_glass_material",
+            "create_ceramic_material",
+            "create_leather_material",
+            "create_stone_material",
+        )
+    ],
+    *[
+        Case("furniture", "furniture_handler", fn)
+        for fn in ("create_table", "create_chair", "create_sofa", "create_bed")
+    ],
+    *[Case("furniture", "furniture_creation_handler", fn) for fn in ("create_bed", "create_weapon", "create_ornament")],
     # grease pencil (GPv3 since 4.3)
     Case("grease_pencil", "grease_pencil_handler", "create_grease_pencil", {"name": "GP"}),
     Case(
@@ -265,7 +283,15 @@ def _install_interceptor(results: list[dict[str, Any]]) -> dict[str, str]:
             results.append({"ok": True, "out": out})
             return out
         except Exception as exc:
-            results.append({"ok": False, "err": str(exc)})
+            # Keep the exact failing script so it can be rerun for a full traceback:
+            #   blender -b --factory-startup --python <file>
+            failed_dir = FIXTURES / "failed"
+            failed_dir.mkdir(parents=True, exist_ok=True)
+            dump = failed_dir / f"{current.get('label', 'case')}.py"
+            from blender_mcp.utils.bpy_compat import with_compat
+
+            dump.write_text(with_compat(current["setup"] + "\n" + script), encoding="utf-8")
+            results.append({"ok": False, "err": f"{exc}\n(script saved: {dump})"})
             raise
 
     be.BlenderExecutor.execute_script = patched
@@ -278,6 +304,7 @@ async def _run(cases: list[Case]) -> int:
     failures = 0
     for case in cases:
         current["setup"] = case.setup
+        current["label"] = f"{case.group}.{case.module}.{case.func}"
         executions.clear()
         mod = importlib.import_module(f"blender_mcp.handlers.{case.module}")
         fn = getattr(mod, case.func)

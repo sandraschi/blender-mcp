@@ -598,12 +598,12 @@ async def create_table(
     material_str = material.value if isinstance(material, MaterialType) else material
     if material_str == "wood":
         bsdf.inputs["Roughness"].default_value = 0.7
-        bsdf.inputs["Specular"].default_value = 0.3
+        bsdf.inputs["Specular IOR Level"].default_value = 0.3
     elif material_str == "metal":
         bsdf.inputs["Metallic"].default_value = 1.0
         bsdf.inputs["Roughness"].default_value = 0.2
     elif material_str == "glass":
-        bsdf.inputs["Transmission"].default_value = 0.9
+        bsdf.inputs["Transmission Weight"].default_value = 0.9
         bsdf.inputs["Roughness"].default_value = 0.1
         bsdf.inputs["IOR"].default_value = 1.45
 
@@ -787,13 +787,13 @@ async def create_chair(
     material_str = material.value if isinstance(material, MaterialType) else material
     if material_str == "wood":
         bsdf.inputs["Roughness"].default_value = 0.7
-        bsdf.inputs["Specular"].default_value = 0.3
+        bsdf.inputs["Specular IOR Level"].default_value = 0.3
     elif material_str == "metal":
         bsdf.inputs["Metallic"].default_value = 1.0
         bsdf.inputs["Roughness"].default_value = 0.2
     elif material_str == "fabric":
         bsdf.inputs["Roughness"].default_value = 0.9
-        bsdf.inputs["Sheen"].default_value = 0.5
+        bsdf.inputs["Sheen Weight"].default_value = 0.5
 
     if obj.data.materials:
         obj.data.materials[0] = mat
@@ -1062,12 +1062,12 @@ async def create_sofa(
     material_str = material.value if isinstance(material, MaterialType) else material
     if material_str == "fabric":
         bsdf.inputs["Roughness"].default_value = 0.9
-        bsdf.inputs["Sheen"].default_value = 0.3
+        bsdf.inputs["Sheen Weight"].default_value = 0.3
         bsdf.inputs["Sheen Tint"].default_value = 0.8
     elif material_str == "leather":
         bsdf.inputs["Roughness"].default_value = 0.4
-        bsdf.inputs["Sheen"].default_value = 0.5
-        bsdf.inputs["Specular"].default_value = 0.5
+        bsdf.inputs["Sheen Weight"].default_value = 0.5
+        bsdf.inputs["Specular IOR Level"].default_value = 0.5
 
     if obj.data.materials:
         obj.data.materials[0] = mat

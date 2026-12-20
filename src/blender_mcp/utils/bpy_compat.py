@@ -18,6 +18,7 @@ poll bridge); handlers just call the helpers.
 PRELUDE_MARKER = "# --- blender-mcp bpy compat prelude ---"
 
 BPY_COMPAT_PRELUDE = f'''{PRELUDE_MARKER}
+import bpy
 import bpy as _mcp_bpy
 
 # Many handlers template booleans as ``{{str(flag).lower()}}``, which emits JSON-style

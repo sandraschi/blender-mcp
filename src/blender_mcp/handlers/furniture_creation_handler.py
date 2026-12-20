@@ -470,13 +470,13 @@ async def create_bed(
     # Set material properties based on type
     if material_str == "wood":
         bsdf.inputs["Roughness"].default_value = 0.7
-        bsdf.inputs["Specular"].default_value = 0.3
+        bsdf.inputs["Specular IOR Level"].default_value = 0.3
     elif material_str == "metal":
         bsdf.inputs["Metallic"].default_value = 1.0
         bsdf.inputs["Roughness"].default_value = 0.2
     elif material_str == "fabric":
         bsdf.inputs["Roughness"].default_value = 0.9
-        bsdf.inputs["Specular"].default_value = 0.2
+        bsdf.inputs["Specular IOR Level"].default_value = 0.2
 
     mattress_material = bpy.data.materials.new(name=f"{name}_Mattress_Material")
     mattress_material.use_nodes = True
@@ -657,13 +657,13 @@ async def create_building(
     # Set material properties based on type
     if material_str == "concrete":
         bsdf.inputs["Roughness"].default_value = 0.8
-        bsdf.inputs["Specular"].default_value = 0.1
+        bsdf.inputs["Specular IOR Level"].default_value = 0.1
     elif material_str == "brick":
         bsdf.inputs["Roughness"].default_value = 0.7
-        bsdf.inputs["Specular"].default_value = 0.2
+        bsdf.inputs["Specular IOR Level"].default_value = 0.2
     elif material_str == "wood":
         bsdf.inputs["Roughness"].default_value = 0.6
-        bsdf.inputs["Specular"].default_value = 0.3
+        bsdf.inputs["Specular IOR Level"].default_value = 0.3
 
     # Assign materials
     building_obj.data.materials.append(building_material)

@@ -76,6 +76,9 @@ class MaterialPreset(StrEnum):
     # Ceramic presets
     PORCELAIN = "porcelain"
     TERRA_COTTA = "terra_cotta"
+    TERRACOTTA = "terracotta"
+    EARTHENWARE = "earthenware"
+    STONEWARE = "stoneware"
 
     # Leather presets
     LEATHER = "leather"
@@ -86,6 +89,9 @@ class MaterialPreset(StrEnum):
     MARBLE = "marble"
     GRANITE = "granite"
     SLATE = "slate"
+    SANDSTONE = "sandstone"
+    LIMESTONE = "limestone"
+    ONYX = "onyx"
 
     # Emissive presets
     LIGHT_BULB = "light_bulb"
@@ -93,7 +99,6 @@ class MaterialPreset(StrEnum):
     GLOW = "glow"
 
 
-@blender_operation
 def _create_base_material_script(name: str, material_type: str | MaterialType) -> str:
     """Generate a base material creation script with error handling.
 
@@ -119,8 +124,8 @@ try:
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
 
-    # Clear default nodes
-    for node in nodes:
+    # Clear default nodes (copy first: removing while iterating skips nodes)
+    for node in list(nodes):
         nodes.remove(node)
 
     # Add output and shader nodes
@@ -145,16 +150,8 @@ try:
 
     # Store material type as custom property
     mat["material_type"] = "{material_type}"
-
-    # Return all created nodes for further processing
-    return {{
-        'mat': mat,
-        'nodes': nodes,
-        'links': links,
-        'bsdf': bsdf,
-        'tex_coord': tex_coord,
-        'mapping': mapping
-    }}
+    # mat, nodes, links, bsdf, tex_coord and mapping stay defined at script
+    # level for the material-specific code appended after this block.
 
 except Exception as e:
     print(f"ERROR: Failed to create base material: {{str(e)}}")
@@ -233,16 +230,11 @@ async def create_fabric_material(
         script = _create_base_material_script(name, f"fabric_{fabric_type.value}")
         script += f"""
 # Unpack nodes
-mat = result['mat']
-nodes = result['nodes']
-links = result['links']
-bsdf = result['bsdf']
-mapping = result['mapping']
 
 # Configure fabric-specific settings
 bsdf.inputs['Base Color'].default_value = ({base_r}, {base_g}, {base_b}, 1.0)
 bsdf.inputs['Roughness'].default_value = {roughness}
-bsdf.inputs['Sheen Tint'].default_value = 0.0  # More accurate for fabrics
+bsdf.inputs['Sheen Tint'].default_value = (1.0, 1.0, 1.0, 1.0)  # colour since 4.0; white = untinted
 
 # Fabric-specific properties
 mat["fabric_type"] = "{fabric_type.value}"
@@ -252,22 +244,22 @@ mat["is_fabric"] = True
         if fabric_type == MaterialPreset.VELVET:
             script += f"""
 # Velvet specific settings
-bsdf.inputs['Sheen'].default_value = {velvet_softness}
-bsdf.inputs['Sheen Tint'].default_value = 0.5
-bsdf.inputs['Specular'].default_value = 0.2
-bsdf.inputs['Specular Tint'].default_value = 0.0
-bsdf.inputs['Subsurface'].default_value = 0.5
+bsdf.inputs['Sheen Weight'].default_value = {velvet_softness}
+bsdf.inputs['Sheen Tint'].default_value = (1.0, 1.0, 1.0, 1.0)  # colour since 4.0; white = untinted
+bsdf.inputs['Specular IOR Level'].default_value = 0.2
+bsdf.inputs['Specular Tint'].default_value = (1.0, 1.0, 1.0, 1.0)  # colour since 4.0; white = untinted
+bsdf.inputs['Subsurface Weight'].default_value = 0.5
 bsdf.inputs['Subsurface Radius'].default_value = (1.0, 0.2, 0.1)  # Reddish subsurface scattering
 """
         elif fabric_type == MaterialPreset.SILK:
             script += f"""
 # Silk specific settings
-bsdf.inputs['Sheen'].default_value = {silk_sheen}
-bsdf.inputs['Sheen Tint'].default_value = 0.0
-bsdf.inputs['Specular'].default_value = 0.5
-bsdf.inputs['Specular Tint'].default_value = 0.0
-bsdf.inputs['Clearcoat'].default_value = 0.2
-bsdf.inputs['Clearcoat Roughness'].default_value = 0.1
+bsdf.inputs['Sheen Weight'].default_value = {silk_sheen}
+bsdf.inputs['Sheen Tint'].default_value = (1.0, 1.0, 1.0, 1.0)  # colour since 4.0; white = untinted
+bsdf.inputs['Specular IOR Level'].default_value = 0.5
+bsdf.inputs['Specular Tint'].default_value = (1.0, 1.0, 1.0, 1.0)  # colour since 4.0; white = untinted
+bsdf.inputs['Coat Weight'].default_value = 0.2
+bsdf.inputs['Coat Roughness'].default_value = 0.1
 """
         elif fabric_type in [MaterialPreset.COTTON, MaterialPreset.LINEN]:
             script += f"""
@@ -309,7 +301,7 @@ links.new(color_ramp.outputs['Color'], bsdf.inputs['Base Color'])
         # Add common fabric properties
         script += f"""
 # Common fabric properties
-bsdf.inputs['Subsurface'].default_value = {sub_surface}
+bsdf.inputs['Subsurface Weight'].default_value = {sub_surface}
 bsdf.inputs['Subsurface Radius'].default_value = (1.0, 0.2, 0.1)  # Reddish subsurface for skin-like scattering
 
 # Normal map for fabric weave (subtle)
@@ -323,7 +315,7 @@ links.new(normal_map.outputs['Normal'], bsdf.inputs['Normal'])
 # Set material blend mode for transparency if needed
 if {sub_surface} > 0.3:
     mat.blend_method = 'BLEND'
-    mat.shadow_method = 'HASHED'
+    _mcp_set(mat, 'shadow_method', 'HASHED')
     mat.use_screen_refraction = True
     mat.refraction_depth = 0.1
 
@@ -470,21 +462,16 @@ async def create_metal_material(
         script = _create_base_material_script(name, f"metal_{metal_type.value}")
         script += f"""
 # Unpack nodes
-mat = result['mat']
-nodes = result['nodes']
-links = result['links']
-bsdf = result['bsdf']
-mapping = result['mapping']
 
 # Base metal properties
 bsdf.inputs['Base Color'].default_value = {props["color"]}
 bsdf.inputs['Metallic'].default_value = {props["metallic"]}
 bsdf.inputs['Roughness'].default_value = {props["roughness"]}
-bsdf.inputs['Specular'].default_value = {props["specular"]}
+bsdf.inputs['Specular IOR Level'].default_value = {props["specular"]}
 bsdf.inputs['Anisotropic'].default_value = {props["anisotropic"]}
 bsdf.inputs['Anisotropic Rotation'].default_value = 0.2
-bsdf.inputs['Clearcoat'].default_value = {props["clearcoat"]}
-bsdf.inputs['Clearcoat Roughness'].default_value = {clearcoat_roughness}
+bsdf.inputs['Coat Weight'].default_value = {props["clearcoat"]}
+bsdf.inputs['Coat Roughness'].default_value = {clearcoat_roughness}
 
 # Metal-specific properties
 mat["metal_type"] = "{metal_type.value}"
@@ -642,7 +629,7 @@ links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
 
 # Material properties
 bsdf.inputs['Roughness'].default_value = {roughness}
-bsdf.inputs['Specular'].default_value = 0.2
+bsdf.inputs['Specular IOR Level'].default_value = 0.2
 mat["wood_type"] = "{wood_type}"
 
 print(f"SUCCESS: Created {{'{wood_type}'}} wood material: {{mat.name}}")
@@ -709,9 +696,9 @@ async def create_glass_material(
 # Configure glass properties
 bsdf.inputs['Base Color'].default_value = ({r}, {g}, {b}, 1.0)
 bsdf.inputs['Metallic'].default_value = 0.0
-bsdf.inputs['Specular'].default_value = 0.5
+bsdf.inputs['Specular IOR Level'].default_value = 0.5
 bsdf.inputs['Roughness'].default_value = {roughness}
-bsdf.inputs['Transmission'].default_value = {transmission}
+bsdf.inputs['Transmission Weight'].default_value = {transmission}
 bsdf.inputs['IOR'].default_value = {ior}
 bsdf.inputs['Alpha'].default_value = 1.0
 
@@ -720,7 +707,7 @@ mat.blend_method = 'BLEND'
 mat.use_backface_culling = True
 mat.use_screen_refraction = True
 mat.refraction_depth = {thickness * 0.1}
-mat.shadow_method = 'HASHED'
+_mcp_set(mat, 'shadow_method', 'HASHED')
 
 # Store material type
 mat["glass_type"] = "{glass_type.value}"
@@ -859,7 +846,7 @@ async def create_ceramic_material(
 # Configure base ceramic properties
 bsdf.inputs['Base Color'].default_value = ({r}, {g}, {b}, 1.0)
 bsdf.inputs['Metallic'].default_value = 0.0
-bsdf.inputs['Specular'].default_value = 0.5
+bsdf.inputs['Specular IOR Level'].default_value = 0.5
 bsdf.inputs['Roughness'].default_value = {roughness}
 bsdf.inputs['Sheen Weight'].default_value = 0.1
 
@@ -963,10 +950,10 @@ async def create_leather_material(
 # Configure base leather properties
 bsdf.inputs['Base Color'].default_value = ({r}, {g}, {b}, 1.0)
 bsdf.inputs['Metallic'].default_value = 0.0
-bsdf.inputs['Specular'].default_value = {specular}
+bsdf.inputs['Specular IOR Level'].default_value = {specular}
 bsdf.inputs['Roughness'].default_value = {roughness}
 bsdf.inputs['Sheen Weight'].default_value = {sheen}
-bsdf.inputs['Sheen Tint'].default_value = 0.0
+bsdf.inputs['Sheen Tint'].default_value = (1.0, 1.0, 1.0, 1.0)  # colour since 4.0; white = untinted
 
 # Add leather texture
 noise1 = nodes.new('ShaderNodeTexNoise')
@@ -1017,7 +1004,7 @@ wear_mix.location = (-400, -400)
 # Connect wear nodes
 links.new(mapping.outputs['Vector'], wear.inputs['Vector'])
 links.new(wear.outputs['Distance'], wear_ramp.inputs['Fac'])
-links.new(bsdf.inputs['Base Color'].default_value, wear_mix.inputs[1])
+wear_mix.inputs[1].default_value = bsdf.inputs['Base Color'].default_value  # a value, not a socket
 links.new(wear_ramp.outputs['Color'], wear_mix.inputs[2])
 links.new(wear_mix.outputs['Color'], bsdf.inputs['Base Color'])
 """
@@ -1128,7 +1115,7 @@ async def create_stone_material(
 # Configure base stone properties
 bsdf.inputs['Base Color'].default_value = ({r1}, {g1}, {b1}, 1.0)
 bsdf.inputs['Metallic'].default_value = 0.0
-bsdf.inputs['Specular'].default_value = 0.5
+bsdf.inputs['Specular IOR Level'].default_value = 0.5
 bsdf.inputs['Roughness'].default_value = {roughness}
 
 # Create veining/wave pattern
@@ -1206,14 +1193,14 @@ links.new(disp.outputs['Displacement'], output.inputs['Displacement'])
 bsdf.inputs['Roughness'].default_value = bsdf.inputs['Roughness'].default_value * (1.0 - {polish * 0.8})
 
 # Add clearcoat for polished look
-bsdf.inputs['Clearcoat'].default_value = {polish * 0.5}
-bsdf.inputs['Clearcoat Roughness'].default_value = 0.1
+bsdf.inputs['Coat Weight'].default_value = {polish * 0.5}
+bsdf.inputs['Coat Roughness'].default_value = 0.1
 
 # Final material setup
 mat.blend_method = 'OPAQUE'
 if {displacement} > 0:
-    mat.cycles.displacement_method = 'BOTH'
-    mat.cycles.use_displacement = True
+    if not _mcp_set(mat, 'displacement_method', 'BOTH'):  # material-level since 4.1
+        _mcp_set(mat.cycles, 'displacement_method', 'BOTH')
 
 print(f"SUCCESS: Created {{'{stone_type.value}'}} stone material: {{mat.name}}")
 """
@@ -1226,7 +1213,6 @@ print(f"SUCCESS: Created {{'{stone_type.value}'}} stone material: {{mat.name}}")
         raise BlenderMaterialError(name, "stone_create", error_msg)
 
 
-@blender_operation
 def assign_material(object_name: str, material_name: str, material_index: int = 0) -> str:
     """Assign a material to an object.
 
