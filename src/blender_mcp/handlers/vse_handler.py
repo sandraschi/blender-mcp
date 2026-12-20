@@ -15,10 +15,11 @@ _executor = get_blender_executor()
 
 
 def _ensure_vse_exists() -> str:
+    """Script block that guarantees ``seq``; every caller embeds it directly under ``try:``."""
     return """
-if not bpy.context.scene.sequence_editor:
-    bpy.context.scene.sequence_editor_create()
-seq = bpy.context.scene.sequence_editor
+    if not bpy.context.scene.sequence_editor:
+        bpy.context.scene.sequence_editor_create()
+    seq = bpy.context.scene.sequence_editor
 """
 
 
@@ -327,14 +328,14 @@ try:
 {_ensure_vse_exists()}
     scene = bpy.context.scene
 
-    if not seq.sequences:
+    if not _mcp_strips(seq):
         raise Exception("No strips in timeline")
 
-    for s in seq.sequences:
+    for s in _mcp_strips(seq):
         s.select = False
 
-    s1 = seq.sequences.get("{strip1_name}") if "{strip1_name}" else None
-    s2 = seq.sequences.get("{strip2_name}") if "{strip2_name}" else None
+    s1 = _mcp_strips(seq).get("{strip1_name}") if "{strip1_name}" else None
+    s2 = _mcp_strips(seq).get("{strip2_name}") if "{strip2_name}" else None
 
     if "{strip1_name}" and not s1:
         raise Exception(f"Strip not found: {{{{strip1_name}}}}")
@@ -380,11 +381,11 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        for s in seq.sequences:
+        for s in _mcp_strips(seq):
             s.select = False
         strip.select = True
         bpy.ops.sequencer.delete()
@@ -410,11 +411,11 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        for s in seq.sequences:
+        for s in _mcp_strips(seq):
             s.select = False
         strip.select = True
         scene = bpy.context.scene
@@ -461,7 +462,7 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
@@ -505,7 +506,7 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
@@ -535,7 +536,7 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
@@ -563,7 +564,7 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
@@ -591,11 +592,11 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
-        for s in seq.sequences:
+        for s in _mcp_strips(seq):
             s.select = False
         strip.select = True
         bpy.context.scene.frame_current = strip.frame_start
@@ -630,7 +631,7 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
@@ -683,7 +684,7 @@ import bpy
 
 try:
 {_ensure_vse_exists()}
-    strip = seq.sequences.get("{strip_name}")
+    strip = _mcp_strips(seq).get("{strip_name}")
     if not strip:
         print(f"STRIP_NOT_FOUND: {strip_name}")
     else:
@@ -727,7 +728,7 @@ try:
     else:
         seq = bpy.context.scene.sequence_editor
         strips = []
-        for s in seq.sequences_all:
+        for s in _mcp_strips_all(seq):
             strips.append({
                 "name": s.name,
                 "type": s.type,
@@ -783,7 +784,7 @@ try:
 {_ensure_vse_exists()}
     scene = bpy.context.scene
 
-    if not seq.sequences:
+    if not _mcp_strips(seq):
         raise Exception("No strips in timeline to render")
 
     scene.frame_start = {frame_start}
@@ -836,7 +837,7 @@ try:
     scene = bpy.context.scene
     if scene.sequence_editor:
         seq = scene.sequence_editor
-        count = len(seq.sequences_all)
+        count = len(_mcp_strips_all(seq))
         seq.clear()
         print(f"SUCCESS: Cleared {count} strips from VSE")
     else:
@@ -874,19 +875,19 @@ try:
     }
     if scene.sequence_editor:
         seq = scene.sequence_editor
-        info["strip_count"] = len(seq.sequences_all)
+        info["strip_count"] = len(_mcp_strips_all(seq))
         channels_used = sorted(
-            set(s.channel for s in seq.sequences_all)
+            set(s.channel for s in _mcp_strips_all(seq))
         )
         info["channels_used"] = channels_used
         info["max_channel"] = max(channels_used) if channels_used else 0
         info["min_frame"] = (
-            min(s.frame_start for s in seq.sequences_all)
-            if seq.sequences_all else 0
+            min(s.frame_start for s in _mcp_strips_all(seq))
+            if _mcp_strips_all(seq) else 0
         )
         info["max_frame"] = (
-            max(s.frame_final_end for s in seq.sequences_all)
-            if seq.sequences_all else 0
+            max(s.frame_final_end for s in _mcp_strips_all(seq))
+            if _mcp_strips_all(seq) else 0
         )
     print(f"VSE_TIMELINE: {json.dumps(info)}")
 except Exception as e:

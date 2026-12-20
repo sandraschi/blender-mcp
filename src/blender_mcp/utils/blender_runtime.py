@@ -15,6 +15,8 @@ import socket
 import struct
 from typing import Any
 
+from blender_mcp.utils.bpy_compat import with_compat
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -77,7 +79,7 @@ async def exec_via_socket_bridge(script: str, timeout: int = BRIDGE_TIMEOUT) -> 
             lambda: _send_socket_cmd(
                 BRIDGE_HOST,
                 BRIDGE_PORT,
-                {"type": "execute_code", "params": {"code": script}},
+                {"type": "execute_code", "params": {"code": with_compat(script)}},
                 timeout=timeout,
             ),
         )
@@ -115,7 +117,7 @@ async def _exec_via_http_poll(script: str, script_name: str = "exec", timeout: i
     try:
         from blender_mcp.app import _exec_in_blender_session
 
-        result = await _exec_in_blender_session(script, script_name=script_name, timeout=timeout)
+        result = await _exec_in_blender_session(with_compat(script), script_name=script_name, timeout=timeout)
         if result:
             result["mode"] = "session"
         return result

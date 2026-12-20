@@ -149,7 +149,7 @@ smoke_mod.smoke_type = 'FLOW'
 smoke_mod.flow_settings.smoke_color = (0.8, 0.4, 0.1)  # Orange fire color
 smoke_mod.flow_settings.temperature = 1.0  # Hot fire
 
-logger.info(f"🔥 Created fire particle effect for '{object_name}'")
+print(f"Created fire particle effect for '{object_name}'")
 """
                 from ..utils.blender_executor import get_blender_executor
 

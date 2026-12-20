@@ -58,7 +58,7 @@ light.energy = {energy}
 light.color = {color}
 light.shadow_soft_size = {shadow_soft_size}
 
-logger.info(f"Created sun light: {name}")
+print(f"Created sun light: {name}")
 """
     await _executor.execute_script(script)
     return f"Created sun light '{name}'"
@@ -99,7 +99,7 @@ light.name = "{name}_data"
 light.energy = {energy}
 light.color = {color}
 
-logger.info(f"Created point light: {name}")
+print(f"Created point light: {name}")
 """
     await _executor.execute_script(script)
     return f"Created point light '{name}'"
@@ -151,7 +151,7 @@ light.color = {color}
 light.spot_size = {spot_size} * 3.14159/180  # Convert degrees to radians
 light.spot_blend = {spot_blend}
 
-logger.info(f"Created spot light: {name}")
+print(f"Created spot light: {name}")
 """
     await _executor.execute_script(script)
     return f"Created spot light '{name}'"
@@ -200,7 +200,7 @@ light.energy = {energy}
 light.color = {color}
 light.size = {size}
 
-logger.info(f"Created area light: {name}")
+print(f"Created area light: {name}")
 """
     await _executor.execute_script(script)
     return f"Created area light '{name}'"
@@ -241,7 +241,7 @@ rim_light.rotation_euler = (0.5, 0, 0)
 rim_light.data.energy = 2.0
 rim_light.data.spot_size = 1.0  # Narrow beam
 
-logger.info("Created three-point lighting setup")
+print("Created three-point lighting setup")
 """
     await _executor.execute_script(script)
     return "Created three-point lighting setup (Key, Fill, Rim lights)"

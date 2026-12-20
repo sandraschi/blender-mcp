@@ -536,8 +536,10 @@ def bake_cloth():
 
     # Clear existing keyframes if requested
     if {str(clear_previous).lower()}:
-        for fcurve in obj.data.shape_keys.animation_data.action.fcurves if obj.data.shape_keys and obj.data.shape_keys.animation_data and obj.data.shape_keys.animation_data.action else []:
-            obj.data.shape_keys.animation_data.action.fcurves.remove(fcurve)
+        _sk = obj.data.shape_keys
+        _sk_fcurves = _mcp_fcurves(_sk.animation_data) if _sk else []
+        for fcurve in list(_sk_fcurves):
+            _sk_fcurves.remove(fcurve)
 
     # Set up bake settings
     settings = cloth_mod.settings

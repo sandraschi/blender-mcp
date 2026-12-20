@@ -19,6 +19,7 @@ from ..compat import *
 logger = logging.getLogger(__name__)
 from ..config import BLENDER_EXECUTABLE, find_blender_candidates, validate_blender_executable
 from ..exceptions import BlenderNotFoundError, BlenderScriptError
+from .bpy_compat import with_compat
 
 # Type variable for the BlenderExecutor class
 T = TypeVar("T", bound="BlenderExecutor")
@@ -290,7 +291,7 @@ except Exception as e:
                 raise BlenderScriptError(script, "Empty or whitespace-only script provided")
 
             # Create temporary script file with error handling wrapper
-            wrapped_script = self._wrap_script_with_error_handling(script, script_id)
+            wrapped_script = self._wrap_script_with_error_handling(with_compat(script), script_id)
             script_path = self._write_temp_script(wrapped_script, script_id)
 
             try:

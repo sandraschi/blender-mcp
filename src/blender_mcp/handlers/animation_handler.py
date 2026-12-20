@@ -61,7 +61,7 @@ if {rotation is not None}:
 if {scale is not None}:
     obj.keyframe_insert(data_path="scale")
 
-logger.info(f"🎬 Set keyframe for {object_name} at frame {frame}")
+print(f"Set keyframe for {object_name} at frame {frame}")
 """
     await _executor.execute_script(script)
     return f"Set keyframe for '{object_name}' at frame {frame}"
@@ -106,7 +106,7 @@ bpy.context.scene.frame_set({end_frame})
 obj.location = {end_location}
 obj.keyframe_insert(data_path="location")
 
-logger.info(f"🎬 Animated {object_name} location from {start_location} to {end_location}")
+print(f"Animated {object_name} location from {start_location} to {end_location}")
 """
     await _executor.execute_script(script)
     return f"Animated '{object_name}' location from {start_location} to {end_location} over frames {start_frame}-{end_frame}"
@@ -155,7 +155,7 @@ bpy.context.scene.frame_set({end_frame})
 obj.rotation_euler = end_rad
 obj.keyframe_insert(data_path="rotation_euler")
 
-logger.info(f"🎬 Animated {object_name} rotation from {start_rotation}° to {end_rotation}°")
+print(f"Animated {object_name} rotation from {start_rotation}° to {end_rotation}°")
 """
     await _executor.execute_script(script)
     return f"Animated '{object_name}' rotation from {start_rotation}° to {end_rotation}° over frames {start_frame}-{end_frame}"
@@ -200,7 +200,7 @@ bpy.context.scene.frame_set({end_frame})
 obj.scale = {end_scale}
 obj.keyframe_insert(data_path="scale")
 
-logger.info(f"🎬 Animated {object_name} scale from {start_scale} to {end_scale}")
+print(f"Animated {object_name} scale from {start_scale} to {end_scale}")
 """
     await _executor.execute_script(script)
     return f"Animated '{object_name}' scale from {start_scale} to {end_scale} over frames {start_frame}-{end_frame}"
@@ -220,7 +220,7 @@ import bpy
 # Start animation playback
 bpy.ops.screen.animation_play()
 
-logger.info("🎬 Started animation playback")
+print("Started animation playback")
 """
     await _executor.execute_script(script)
     return "Started animation playback"
@@ -245,7 +245,7 @@ import bpy
 bpy.context.scene.frame_start = {start_frame}
 bpy.context.scene.frame_end = {end_frame}
 
-logger.info(f"🎬 Set frame range to {start_frame}-{end_frame}")
+print(f"Set frame range to {start_frame}-{end_frame}")
 """
     await _executor.execute_script(script)
     return f"Set frame range to {start_frame}-{end_frame}"
@@ -273,7 +273,7 @@ if not obj:
 # Clear animation data
 obj.animation_data_clear()
 
-logger.info(f"🎬 Cleared animation data from {object_name}")
+print(f"Cleared animation data from {object_name}")
 """
     await _executor.execute_script(script)
     return f"Cleared all animation data from '{object_name}'"
@@ -523,7 +523,7 @@ if not obj.animation_data or not obj.animation_data.action:
     raise ValueError(f"Object '{object_name}' has no animation data")
 
 count = 0
-for fc in obj.animation_data.action.fcurves:
+for fc in _mcp_fcurves(obj.animation_data):
     if True {data_path_filter}:
         for kp in fc.keyframe_points:
             kp.interpolation = '{interpolation}'
@@ -548,7 +548,7 @@ if not obj.animation_data or not obj.animation_data.action:
     raise ValueError(f"Object '{object_name}' has no animation data")
 
 count = 0
-for fc in obj.animation_data.action.fcurves:
+for fc in _mcp_fcurves(obj.animation_data):
     for kp in fc.keyframe_points:
         kp.easing = '{easing}'
         count += 1

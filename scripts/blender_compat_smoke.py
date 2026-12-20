@@ -1,0 +1,175 @@
+"""Run real handler functions headless against a given Blender binary.
+
+Each case calls a handler coroutine. The handler builds its bpy script as
+usual; this harness intercepts ``BlenderExecutor.execute_script``, prepends the
+case's setup snippet (so stateful operations have something to act on in the
+fresh ``--factory-startup`` scene) and runs it for real. A case passes when
+Blender exits cleanly.
+
+Usage:
+    uv run python scripts/blender_compat_smoke.py --blender "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
+    uv run python scripts/blender_compat_smoke.py --blender <exe> --only vse
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import importlib
+import os
+import sys
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+KEYED_CUBE = """
+import bpy
+_c = bpy.data.objects["Cube"]
+_c.location = (0, 0, 0)
+_c.keyframe_insert("location", frame=1)
+_c.location = (2, 0, 0)
+_c.keyframe_insert("location", frame=20)
+"""
+
+VSE_WITH_STRIPS = """
+import bpy
+_sc = bpy.context.scene
+_ed = _sc.sequence_editor_create()
+_col = _mcp_strips(_ed)
+_len_kw = "length" if bpy.app.version >= (5, 0, 0) else "frame_end"  # new_effect signature changed in 5.0
+_s = _col.new_effect(name="ColorA", type="COLOR", channel=1, frame_start=1, **{_len_kw: 50 if _len_kw == "length" else 51})
+_s2 = _col.new_effect(name="ColorB", type="COLOR", channel=2, frame_start=10, **{_len_kw: 50 if _len_kw == "length" else 60})
+"""
+
+GP_OBJECT = """
+import bpy
+if hasattr(bpy.ops.object, "grease_pencil_add"):
+    bpy.ops.object.grease_pencil_add(type="EMPTY")
+else:
+    bpy.ops.object.gpencil_add(type="EMPTY")
+bpy.context.active_object.name = "GP"
+"""
+
+
+@dataclass
+class Case:
+    group: str
+    module: str
+    func: str
+    kwargs: dict[str, Any] = field(default_factory=dict)
+    setup: str = ""
+
+
+CASES: list[Case] = [
+    # animation (layered actions in 5.x)
+    Case("animation", "animation_handler", "set_keyframe", {"object_name": "Cube", "frame": 5, "location": (1, 2, 3)}),
+    Case("animation", "animation_handler", "set_interpolation", {"object_name": "Cube", "interpolation": "LINEAR"}, KEYED_CUBE),
+    Case("animation", "animation_handler", "set_easing", {"object_name": "Cube", "easing": "EASE_IN"}, KEYED_CUBE),
+    Case("animation", "animation_handler", "list_actions", {}, KEYED_CUBE),
+    Case("animation", "animation_handler", "push_action_to_nla", {"object_name": "Cube"}, KEYED_CUBE),
+    Case("animation", "animation_handler", "bake_action", {"object_name": "Cube", "frame_end": 20, "bake_types": "OBJECT"}, KEYED_CUBE),
+    Case("animation", "animation_handler", "animate_location", {"object_name": "Cube", "end_frame": 20}),
+    # lighting (generated scripts used to call the server-side logger)
+    Case("lighting", "lighting_handler", "create_sun_light", {"name": "Sun"}),
+    Case("lighting", "lighting_handler", "create_point_light", {"name": "Point"}),
+    # vse (strips in 5.x)
+    Case("vse", "vse_handler", "add_color", {"channel": 3, "frame": 1, "length": 30, "strip_name": "C3"}),
+    Case("vse", "vse_handler", "add_text", {"text": "Hi", "channel": 3, "frame": 1, "length": 30}),
+    Case("vse", "vse_handler", "add_effect", {"effect_type": "CROSS", "strip1_name": "ColorA", "strip2_name": "ColorB", "channel": 4, "frame": 10, "length": 20}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "list_strips", {}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "delete_strip", {"strip_name": "ColorA"}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "cut_strip", {"strip_name": "ColorA", "frame": 20}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "trim_strip", {"strip_name": "ColorA", "frame_offset_start": 2, "frame_offset_end": 2}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "move_strip", {"strip_name": "ColorA", "channel": 5, "frame_start": 3}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "mute_strip", {"strip_name": "ColorA"}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "lock_strip", {"strip_name": "ColorA"}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "set_speed", {"strip_name": "ColorA", "speed_factor": 2.0}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "set_blend", {"strip_name": "ColorB", "blend_type": "ADD", "blend_alpha": 0.5}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "set_transform", {"strip_name": "ColorA", "position_x": 10, "position_y": 5}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "get_timeline_info", {}, VSE_WITH_STRIPS),
+    Case("vse", "vse_handler", "clear_vse", {}, VSE_WITH_STRIPS),
+    # compositor (compositing_node_group in 5.x)
+    Case("compositor", "compositor_handler", "enable_compositor", {}),
+    Case("compositor", "compositor_handler", "add_compositor_node", {"node_type": "CompositorNodeBlur", "node_name": "Blur"}),
+    Case("compositor", "compositor_handler", "create_glow_effect", {}),
+    # rendering (EEVEE engine id and removed EEVEE props)
+    Case("rendering", "rendering_handler", "set_render_engine", {"engine": "EEVEE"}),
+    Case("rendering", "rendering_handler", "set_render_engine", {"engine": "CYCLES"}),
+    Case("rendering", "rendering_handler", "setup_post_processing", {}),
+    # grease pencil (GPv3 since 4.3)
+    Case("grease_pencil", "grease_pencil_handler", "create_grease_pencil", {"name": "GP"}),
+    Case("grease_pencil", "grease_pencil_handler", "draw_grease_pencil_stroke", {"gp_object": "GP", "points": [[0, 0, 0], [1, 0, 0], [1, 1, 0]]}, GP_OBJECT),
+    Case("grease_pencil", "grease_pencil_handler", "list_gp_layers", {"gp_object": "GP"}, GP_OBJECT),
+]
+
+
+def _install_interceptor(results: list[dict[str, Any]]) -> dict[str, str]:
+    """Patch BlenderExecutor.execute_script to inject the current case's setup."""
+    from blender_mcp.utils import blender_executor as be
+
+    current: dict[str, str] = {"setup": ""}
+    original = be.BlenderExecutor.execute_script
+
+    async def patched(self, script, *args, **kwargs):
+        try:
+            out = await original(self, current["setup"] + "\n" + script, *args, **kwargs)
+            results.append({"ok": True, "out": out})
+            return out
+        except Exception as exc:
+            results.append({"ok": False, "err": str(exc)})
+            raise
+
+    be.BlenderExecutor.execute_script = patched
+    return current
+
+
+async def _run(cases: list[Case]) -> int:
+    executions: list[dict[str, Any]] = []
+    current = _install_interceptor(executions)
+    failures = 0
+    for case in cases:
+        current["setup"] = case.setup
+        executions.clear()
+        mod = importlib.import_module(f"blender_mcp.handlers.{case.module}")
+        fn = getattr(mod, case.func)
+        t0 = time.perf_counter()
+        ret_err = ""
+        try:
+            ret = await fn(**case.kwargs)
+            ret_text = str(ret)
+            if ret_text.startswith("ERROR") or '"success": false' in ret_text.lower():
+                ret_err = ret_text
+        except Exception as exc:
+            ret_err = f"{type(exc).__name__}: {exc}"
+        dt = time.perf_counter() - t0
+        exec_failed = [e for e in executions if not e["ok"]]
+        ok = not ret_err and not exec_failed and executions
+        label = f"{case.group}.{case.func}({', '.join(f'{k}={v!r}' for k, v in case.kwargs.items())})"
+        if ok:
+            print(f"PASS {dt:5.1f}s {label}")
+        else:
+            failures += 1
+            detail = exec_failed[0]["err"] if exec_failed else (ret_err or "no Blender execution happened")
+            print(f"FAIL {dt:5.1f}s {label}\n     {_tail(detail)}")
+    print(f"\n{len(cases) - failures}/{len(cases)} passed")
+    return 1 if failures else 0
+
+
+def _tail(text: str, lines: int = 6) -> str:
+    """Keep the informative end of a Blender error (traceback tail)."""
+    keep = [ln for ln in text.replace("\\n", "\n").splitlines() if ln.strip()]
+    return "\n     ".join(keep[-lines:])
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--blender", required=True, help="Path to blender executable")
+    ap.add_argument("--only", help="Run only this case group (animation, vse, compositor, ...)")
+    args = ap.parse_args()
+    os.environ["BLENDER_EXECUTABLE"] = args.blender
+    cases = [c for c in CASES if not args.only or c.group == args.only]
+    return asyncio.run(_run(cases))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
