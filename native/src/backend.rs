@@ -73,8 +73,16 @@ pub fn materialize_backend(app: &AppHandle) -> Result<PathBuf, String> {
 fn free_port(_port: u16) -> bool {
     #[cfg(windows)]
     {
-        let img_kill = "Stop-Process -Name 'blender-mcp-backend' -Force -ErrorAction SilentlyContinue; Stop-Process -Name 'blender_mcp_native' -Force -ErrorAction SilentlyContinue; taskkill /F /IM blender-mcp-backend.exe /T 2>$null; taskkill /F /IM blender_mcp_native.exe /T 2>$null";
-        let _ = Command::new("powershell.exe").args(["-NoProfile", "-Command", img_kill]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        // Kill stale BACKENDS only. This used to also kill 'blender_mcp_native', which is
+        // this app's own image name: the app killed itself (exit -1) ~2 s after launch.
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let _ = Command::new("taskkill.exe")
+            .args(["/F", "/T", "/IM", BACKEND_NAME])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
         thread::sleep(Duration::from_millis(500));
     }
     true
