@@ -1,0 +1,159 @@
+"""Starlette routes for the project depot and the Blender session (mounted by server.py)."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.routing import Route
+
+from blender_mcp.projects import depot, runner, session
+
+logger = logging.getLogger(__name__)
+
+Handler = Callable[[Request], Awaitable[Response]]
+
+
+def _guard(fn: Callable[[Request], Awaitable[Any]]) -> Handler:
+    """Turn DepotError into a JSON error with its status; wrap plain results in JSON."""
+
+    async def wrapped(request: Request) -> Response:
+        try:
+            result = await fn(request)
+        except depot.DepotError as e:
+            return JSONResponse({"success": False, "error": str(e)}, status_code=e.status)
+        except Exception as e:  # unexpected: log it, answer honestly
+            logger.exception("projects route failed")
+            return JSONResponse({"success": False, "error": f"{type(e).__name__}: {e}"}, status_code=500)
+        if isinstance(result, Response):
+            return result
+        return JSONResponse({"success": True, "data": result})
+
+    return wrapped
+
+
+async def _body(request: Request) -> dict[str, Any]:
+    try:
+        data = await request.json()
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _with_busy(p: dict[str, Any]) -> dict[str, Any]:
+    p["building"] = runner.busy(p["slug"])
+    return p
+
+
+async def list_projects(request: Request) -> Any:
+    projects = [_with_busy(p) for p in depot.list_projects()]
+    return {"root": str(depot.depot_root()), "projects": projects}
+
+
+async def get_project(request: Request) -> Any:
+    slug = request.path_params["slug"]
+    project = _with_busy(depot.describe(depot.project_dir(slug)))
+    project["build_source"] = depot.build_source(slug)
+    return project
+
+
+async def thumbnail(request: Request) -> Any:
+    thumb = depot.project_dir(request.path_params["slug"]) / depot.THUMB_FILE
+    if not thumb.is_file():
+        return JSONResponse({"success": False, "error": "No thumbnail yet"}, status_code=404)
+    return FileResponse(thumb, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
+
+async def create_project(request: Request) -> Any:
+    body = await _body(request)
+    from_session = bool(body.get("from_session"))
+    path = depot.create_project(
+        body.get("title", ""), body.get("description", ""), body.get("category", "general"), with_build=not from_session
+    )
+    if from_session:
+        try:
+            await session.save_session_to(path / depot.BLEND_FILE)
+        except depot.DepotError:
+            depot.delete_project(path.name)
+            raise
+        await runner.render_thumbnail(path.name)
+    return depot.describe(path)
+
+
+async def update_project(request: Request) -> Any:
+    path = depot.update_meta(request.path_params["slug"], await _body(request))
+    return depot.describe(path)
+
+
+async def rebuild(request: Request) -> Any:
+    return await runner.build(request.path_params["slug"])
+
+
+async def render_thumb(request: Request) -> Any:
+    return await runner.render_thumbnail(request.path_params["slug"])
+
+
+async def open_project(request: Request) -> Any:
+    slug = request.path_params["slug"]
+    body = await _body(request)
+    path = depot.project_dir(slug)
+    built = None
+    if not (path / depot.BLEND_FILE).is_file():
+        built = await runner.build(slug)  # demos arrive without a .blend
+        if not built["ok"]:
+            return JSONResponse(
+                {"success": False, "error": f"Build failed: {built['build']['error']}", "data": built}, status_code=500
+            )
+    result = await session.start(str(path / depot.BLEND_FILE), force=bool(body.get("force")))
+    return {"session": result, "built": bool(built)}
+
+
+async def duplicate(request: Request) -> Any:
+    body = await _body(request)
+    return depot.describe(depot.duplicate_project(request.path_params["slug"], body.get("title")))
+
+
+async def delete(request: Request) -> Any:
+    slug = request.path_params["slug"]
+    if runner.busy(slug):
+        raise depot.DepotError("A build for this project is running; wait for it to finish.", status=409)
+    return {"trashed_to": depot.delete_project(slug)}
+
+
+async def restore_demos(request: Request) -> Any:
+    return {"restored": depot.seed_demos(force=True)}
+
+
+async def session_status(request: Request) -> Any:
+    return await session.status()
+
+
+async def session_start(request: Request) -> Any:
+    return await session.start()
+
+
+async def session_stop(request: Request) -> Any:
+    return await session.stop()
+
+
+def routes() -> list[Route]:
+    p = "/api/v1/projects"
+    return [
+        Route(p, _guard(list_projects), methods=["GET"]),
+        Route(p, _guard(create_project), methods=["POST"]),
+        Route(p + "/restore-demos", _guard(restore_demos), methods=["POST"]),
+        Route(p + "/{slug}", _guard(get_project), methods=["GET"]),
+        Route(p + "/{slug}", _guard(update_project), methods=["PATCH"]),
+        Route(p + "/{slug}", _guard(delete), methods=["DELETE"]),
+        Route(p + "/{slug}/thumbnail", _guard(thumbnail), methods=["GET"]),
+        Route(p + "/{slug}/thumbnail", _guard(render_thumb), methods=["POST"]),
+        Route(p + "/{slug}/rebuild", _guard(rebuild), methods=["POST"]),
+        Route(p + "/{slug}/open", _guard(open_project), methods=["POST"]),
+        Route(p + "/{slug}/duplicate", _guard(duplicate), methods=["POST"]),
+        Route("/api/v1/blender/session", _guard(session_status), methods=["GET"]),
+        Route("/api/v1/blender/session/start", _guard(session_start), methods=["POST"]),
+        Route("/api/v1/blender/session/stop", _guard(session_stop), methods=["POST"]),
+    ]

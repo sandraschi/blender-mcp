@@ -1,0 +1,8 @@
+{
+  "title": "Domino Spiral",
+  "description": "90 rigid-body dominoes on an Archimedean spiral, started by tipping the outermost one. The simulation is baked into the file (frames 1-160), so scrubbing the timeline shows the chain reaction right away.",
+  "category": "physics",
+  "tags": ["rigid-body", "simulation", "bake"],
+  "min_blender": "4.2",
+  "thumbnail_frame": 95
+}

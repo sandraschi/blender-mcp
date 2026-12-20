@@ -214,7 +214,7 @@ async def _diagnostics_endpoint(request):
     import platform
 
     bridge_host = os.environ.get("BLENDER_BRIDGE_HOST", os.environ.get("BLENDER_HOST", "127.0.0.1"))
-    bridge_port = int(os.environ.get("BLENDER_BRIDGE_PORT", "10850"))
+    bridge_port = int(os.environ.get("BLENDER_BRIDGE_PORT", "11267"))
     bridge_alive = False
     try:
         import json as _json
@@ -305,6 +305,11 @@ async def _skills_detail_endpoint(request):
 
 asgi_app.router.routes.append(Route("/api/skills", endpoint=_skills_list_endpoint, methods=["GET"]))
 asgi_app.router.routes.append(Route("/api/skills/{name}", endpoint=_skills_detail_endpoint, methods=["GET"]))
+
+# Project depot + interactive Blender session (webapp Projects page)
+from blender_mcp.projects.routes import routes as _project_routes
+
+asgi_app.router.routes.extend(_project_routes())
 
 asgi_app.add_middleware(
     CORSMiddleware,

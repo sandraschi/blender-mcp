@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 BRIDGE_HOST = os.environ.get("BLENDER_BRIDGE_HOST", os.environ.get("BLENDER_HOST", "127.0.0.1"))
-BRIDGE_PORT = int(os.environ.get("BLENDER_BRIDGE_PORT", "10850"))
+BRIDGE_PORT = int(os.environ.get("BLENDER_BRIDGE_PORT", "11267"))
 BRIDGE_TIMEOUT = int(os.environ.get("BLENDER_BRIDGE_TIMEOUT", "180"))
 
 
@@ -171,7 +171,7 @@ async def execute_bpy_script(
     """Run a bpy script preferring a live Blender session over headless subprocess.
 
     Connection priority:
-    1. TCP socket bridge (v2 addon, default bridge port 10850)
+    1. TCP socket bridge (v2 addon, default bridge port 11267)
     2. HTTP poll bridge (legacy v1 addon, /api/v1/blender/pending)
     3. Headless subprocess (blender --background)
 

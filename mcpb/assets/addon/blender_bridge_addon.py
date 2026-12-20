@@ -13,7 +13,7 @@ API keys (Sketchfab, Hyper3D, Hunyuan3D) can be set in addon preferences under
 Edit > Preferences > Add-ons > Blender MCP Bridge — they survive restarts.
 
 Environment variables (all optional):
-  BLENDER_BRIDGE_PORT    — TCP port (default 10850)
+  BLENDER_BRIDGE_PORT    — TCP port (default 11267)
   BLENDER_BRIDGE_HOST    — bind address (default 127.0.0.1)
   BLENDERMCP_SKETCHFAB_API_KEY
   BLENDERMCP_HYPER3D_API_KEY
@@ -47,7 +47,7 @@ _log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 BRIDGE_HOST = os.environ.get("BLENDER_BRIDGE_HOST", "127.0.0.1")
-BRIDGE_PORT = int(os.environ.get("BLENDER_BRIDGE_PORT", "10850"))
+BRIDGE_PORT = int(os.environ.get("BLENDER_BRIDGE_PORT", "11267"))
 
 _stop_event = threading.Event()
 _server_thread: threading.Thread | None = None
@@ -432,7 +432,7 @@ class MCP_OT_start_bridge(bpy.types.Operator):
             return {"CANCELLED"}
 
         _stop_event.clear()
-        bpy.app.timers.register(_process_pending, first_interval=0.1)
+        bpy.app.timers.register(_process_pending, first_interval=0.1, persistent=True)
         _server_thread = threading.Thread(target=_server_loop, daemon=True)
         _server_thread.start()
         self.report({"INFO"}, f"MCP Bridge started on port {BRIDGE_PORT}")
