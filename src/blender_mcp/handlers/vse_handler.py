@@ -765,8 +765,8 @@ try:
     scene.render.filepath = r"{output_path}"
 
     print(
-        f"Rendering video to {{r'{output_path}'}} "
-        f"frames {{scene.frame_start}}-{{scene.frame_end}}"
+        "Rendering video to " + {output_path!r} + " "
+        + f"frames {{scene.frame_start}}-{{scene.frame_end}}"
     )
     bpy.ops.render.render(animation=True)
 

@@ -246,6 +246,18 @@ CASES: list[Case] = [
     Case("rendering", "rendering_handler", "setup_post_processing", {"use_dof": True, "use_motion_blur": True}),
     Case("rendering", "rendering_handler", "configure_render_layers", {"layer_name": "Beauty"}),
     Case("rendering", "rendering_handler", "set_render_engine", {"engine": "WORKBENCH"}),
+    Case(
+        "rendering",
+        "render_handler",
+        "render_preview",
+        {"output_path": str(FIXTURES / "out" / "preview.png"), "resolution_x": 64, "resolution_y": 64, "samples": 1},
+    ),
+    Case(
+        "rendering",
+        "render_handler",
+        "render_turntable",
+        {"output_dir": str(FIXTURES / "out" / "turntable"), "frames": 2, "resolution_x": 32, "resolution_y": 32},
+    ),
     # materials (Principled BSDF socket names, shadow_method removed in 4.2)
     *[
         Case("materials", "material_handler", fn)

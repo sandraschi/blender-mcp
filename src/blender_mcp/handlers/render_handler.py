@@ -104,11 +104,10 @@ try:
         camera.keyframe_insert(data_path="location", frame=frame)
 
     # Render animation
-    print(f"Rendering {{frames}} frame turntable to {{r'{output_dir}'}}")
+    print("Rendering {frames} frame turntable to " + {output_dir!r})
     bpy.ops.render.render(animation=True)
 
     print("SUCCESS: Turntable animation rendered!")
-    return True
 
 except Exception as e:
     print(f"ERROR: Failed to render turntable: {{str(e)}}")
@@ -186,10 +185,10 @@ try:
     cycles = scene.cycles
     cycles.samples = {samples}
     cycles.use_denoising = {str(use_denoising).lower()}
-    cycles.denoiser = 'OPTIX' if bpy.app.version >= (2, 90, 0) else 'NLM'
+    cycles.denoiser = 'OPENIMAGEDENOISE'  # works on every device; OPTIX needs an NVIDIA GPU
     cycles.use_adaptive_sampling = {str(use_adaptive_sampling).lower()}
 
-    if use_adaptive_sampling:
+    if cycles.use_adaptive_sampling:
         cycles.adaptive_threshold = 0.01
         cycles.adaptive_min_samples = 32
 
@@ -252,11 +251,10 @@ try:
                     space.shading.type = 'RENDERED'
 
     # Render the image
-    print(f"Rendering preview to {{r'{output_path}'}}")
+    print("Rendering preview to " + {output_path!r})
     bpy.ops.render.render(write_still=True)
 
     print("SUCCESS: Preview render complete!")
-    return True
 
 except Exception as e:
     print(f"ERROR: Failed to render preview: {{str(e)}}")
