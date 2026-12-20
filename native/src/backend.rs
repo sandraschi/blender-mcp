@@ -14,7 +14,9 @@ use tauri::{AppHandle, Emitter, Manager};
 pub struct BackendProcess(pub Mutex<Option<Child>>);
 
 const BACKEND_NAME: &str = "blender-mcp-backend.exe";
-const BACKEND_PORT: u16 = 10849;
+// Operator port (WEBAPP_PORTS blender-mcp-native), never the dev backend's 10849,
+// so the installed app and the dev stack can run side by side.
+const BACKEND_PORT: u16 = 11269;
 const BACKEND_TAG: &str = "blender-mcp-backend-x86_64-pc-windows-msvc.exe";
 const ENV_PORT: &str = "MCP_PORT";
 const ENV_HOST: &str = "MCP_HOST";
@@ -40,13 +42,15 @@ fn log_line(app: &AppHandle, message: &str) {
 }
 
 fn resolve_bundled_backend(app: &AppHandle) -> Result<PathBuf, String> {
+    // resources/ first: an orphaned flat copy at the install root must never shadow
+    // the freshly installed backend (TAURI_PRODUCTION_PITFALLS section 13 row 19).
     let mut tried = Vec::new();
-    if let Ok(path) = app.path().resolve(BACKEND_NAME, BaseDirectory::Resource) {
+    let resources_path = format!("resources/{BACKEND_NAME}");
+    if let Ok(path) = app.path().resolve(&resources_path, BaseDirectory::Resource) {
         tried.push(path.display().to_string());
         if path.exists() { return Ok(path); }
     }
-    let resources_path = format!("resources/{BACKEND_NAME}");
-    if let Ok(path) = app.path().resolve(&resources_path, BaseDirectory::Resource) {
+    if let Ok(path) = app.path().resolve(BACKEND_NAME, BaseDirectory::Resource) {
         tried.push(path.display().to_string());
         if path.exists() { return Ok(path); }
     }

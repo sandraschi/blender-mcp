@@ -1,6 +1,6 @@
 {
   "productName": "Blender MCP",
-  "version": "0.1.0",
+  "version": "0.12.0",
   "identifier": "ai.fleet.blender-mcp",
   "build": {
     "frontendDist": "../webapp/frontend/dist",
@@ -19,7 +19,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; img-src 'self' data: blob: http://127.0.0.1:11269; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:11269 ws://127.0.0.1:11269"
     }
   },
   "bundle": {

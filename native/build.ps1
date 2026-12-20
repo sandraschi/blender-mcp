@@ -8,23 +8,16 @@ New-Item -ItemType Directory -Force -Path $ResourceDir, $DevDir | Out-Null
 
 Write-Host "=== ${RepoName} Tauri Release Build ===" -ForegroundColor Cyan
 
-# Step 0: Verify API_BASE matches backend port (catches "Failed to fetch" before Tauri build)
-$BACKEND_PORT = 10849
-$apiFiles = @("web_sota\src\lib\api.ts", "webapp\frontend\src\api\mcp.ts", "webapp\src\lib\api.ts")
-foreach ($af in $apiFiles) {
-    $fullPath = Join-Path $Root $af
-    if (Test-Path $fullPath) {
-        $apiContent = Get-Content $fullPath -Raw
-        if ($apiContent -match "127.0.0.1:(\d+)") {
-            $apiPort = [int]$Matches[1]
-            if ($apiPort -ne $BACKEND_PORT) {
-                throw "API_BASE in $af points to port $apiPort but backend serves on $BACKEND_PORT. In dev Vite proxies work, in prod/NSIS this gives 'Failed to fetch'."
-            }
-            Write-Host "  API_BASE port: $apiPort (matches backend) *" -ForegroundColor Green
-        }
-        break
-    }
+# Step 0: Operator port (WEBAPP_PORTS blender-mcp-native). Must equal BACKEND_PORT in
+# src/backend.rs and the CSP connect-src in tauri.conf.json; never the dev port 10849.
+$BACKEND_PORT = 11269
+$rsPort = [regex]::Match((Get-Content "$PSScriptRoot\src\backend.rs" -Raw), 'const BACKEND_PORT: u16 = (\d+);').Groups[1].Value
+if ($rsPort -ne "$BACKEND_PORT") { throw "backend.rs BACKEND_PORT is '$rsPort', build expects $BACKEND_PORT" }
+if ((Get-Content "$PSScriptRoot\tauri.conf.json" -Raw) -notmatch "connect-src[^`"]*http://127\.0\.0\.1:$BACKEND_PORT") {
+    throw "tauri.conf.json CSP connect-src does not allow http://127.0.0.1:$BACKEND_PORT"
 }
+$env:VITE_API_BASE = "http://127.0.0.1:$BACKEND_PORT"
+Write-Host "  Operator port: $BACKEND_PORT (backend.rs, CSP, VITE_API_BASE)" -ForegroundColor Green
 
 # Step 1: TypeScript lint gate + frontend build
 $frontendDirs = @("web_sota", "webapp/frontend", "webapp")
@@ -46,6 +39,8 @@ foreach ($dir in $frontendDirs) {
 
         npm run build
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
+        $baked = Select-String -Path "dist\assets\*.js" -Pattern "127.0.0.1:$BACKEND_PORT" -SimpleMatch -List
+        if (-not $baked) { throw "Built frontend does not contain http://127.0.0.1:$BACKEND_PORT - VITE_API_BASE not applied" }
         Pop-Location
         break
     }
@@ -138,4 +133,3 @@ if (Test-Path $strayExe) { Remove-Item $strayExe -Force; Write-Host "  Cleaned s
 
 Write-Host "=== Build complete ===" -ForegroundColor Green
 Write-Host "Ship: $nsisDir\*.exe"
-
