@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -35,6 +36,9 @@ def bridge_addon_path() -> Path | None:
     """The bridge addon file shipped with this checkout or bundle."""
     env = os.environ.get("MCP_BRIDGE_ADDON")
     candidates = [Path(env)] if env else []
+    bundle = getattr(sys, "_MEIPASS", None)  # frozen (installed app): spec ships addon/ in the bundle
+    if bundle:
+        candidates.append(Path(bundle) / "addon" / "blender_bridge_addon.py")
     candidates += [
         _REPO / "addon" / "blender_bridge_addon.py",
         _REPO / "mcpb" / "assets" / "addon" / "blender_bridge_addon.py",

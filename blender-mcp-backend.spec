@@ -9,7 +9,7 @@ a = Analysis(
     ['run_server.py'],
     pathex=['src'],
     binaries=[],
-    datas=[('src/blender_mcp', 'blender_mcp')],
+    datas=[('src/blender_mcp', 'blender_mcp'), ('addon/blender_bridge_addon.py', 'addon')],
     hiddenimports=[
         '_datetime', '_strptime',
         'uvicorn.logging', 'uvicorn.loops', 'uvicorn.loops.asyncio',
@@ -57,4 +57,3 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
 )
-
