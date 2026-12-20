@@ -13,6 +13,10 @@ Environment variables and Claude Desktop config for blender-mcp.
 | `BLENDER_BRIDGE_PORT` | `11267` | TCP port of the bridge addon in a live Blender window |
 | `BLENDER_BRIDGE_HOST` | `127.0.0.1` | Host of the bridge addon |
 | `BLENDER_MCP_PROJECTS_DIR` | `projects/` in a checkout, else `~/.blender-mcp/projects` | Project depot folder |
+| `BLENDER_MCP_LLM_URL` | discovered | OpenAI-compatible endpoint for the prompt builder (e.g. `http://127.0.0.1:1234` LM Studio, `http://127.0.0.1:11434` Ollama, a cloud `/v1` URL) |
+| `BLENDER_MCP_LLM_MODEL` | discovered | Model id for that endpoint (both must be set to override discovery) |
+| `BLENDER_MCP_LLM_KEY` | `OPENAI_API_KEY` | Bearer key for that endpoint, if it needs one |
+| `BLENDER_MCP_LLM_VISION` | `0` | `1` when the model takes images (Review and fix then sends a viewport screenshot) |
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | Ollama API (script generation, model list) |
 | `OPENAI_API_BASE` | - | Cloud or vLLM OpenAI-compatible endpoint (Tier B weak-PC path) |
 | `OPENAI_API_KEY` | - | API key for cloud / vLLM when required |

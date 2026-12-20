@@ -1,6 +1,13 @@
 ## [Unreleased]
 
 ### Added
+- **Build from a prompt** (webapp Projects and AI Constructor pages; REST `/api/v1/build`): a language
+  model (LM Studio or Ollama found automatically, or any OpenAI-compatible endpoint) plans a scene as
+  real tool calls. Structured output keeps replies valid JSON; every call is checked against the tool's
+  input schema (unknown tools and parameters dropped, values coerced to the schema types, multi-object
+  steps expanded, furniture kept inside a planned room). Stepped through in Blender with Back, Next,
+  Run, Pause, Skip, Review and fix (screenshot plus object list back to the model, fix-up steps
+  appended) and Save to depot. Replaces the AI Constructor page, which called a tool that did not exist.
 - **Live window for every tool.** While a Blender window with the bridge is open, the
   executor runs each tool's script there (67 handler modules used to start a fresh headless
   Blender every call: nothing showed in the window and nothing persisted between calls).
@@ -16,6 +23,10 @@
 - Native Blender 5.3 Gaussian-splat import, geometry-nodes modifier inputs, boolean solver.
 
 ### Fixed
+- **`blender_materials`**: `create_wood` passed `base_color` to a handler without that parameter and
+  failed on every call; `create_glass` passed the colour under a name its handler ignores.
+- `list_local_models` asked `localhost:1234` / `localhost:11434`, which on Windows can resolve to IPv6
+  where another program (WSL's relay) answers: LM Studio was reported as having no models. Now 127.0.0.1.
 - **Bridge addon**: the result slot was reset after the task was handed to the main thread, so a
   fast main thread could have its result wiped. Reload the addon in a Blender you started yourself.
 - **Tour start**: waits until Blender has actually reloaded the empty scene (step 1 raced the
