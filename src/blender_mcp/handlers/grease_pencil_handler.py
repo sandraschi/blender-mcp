@@ -235,7 +235,7 @@ def draw_stroke():
     drawing.add_strokes([len(pts)])
     stroke = drawing.strokes[len(drawing.strokes) - 1]
     stroke.cyclic = cyclic
-    if cyclic:  # Blender 5.x fills only strokes with a non-zero fill_id
+    if cyclic and hasattr(stroke, "fill_id"):  # 5.x fills only strokes with a non-zero fill_id; 4.x has no such field
         stroke.fill_id = len(drawing.strokes)
     point_radius = 0.01 * {thickness!r}
     for i, co in enumerate(pts):
@@ -594,7 +594,7 @@ def interpolate_gp():
         for k, (a, b, cyclic, mat_idx) in enumerate(keys):
             stroke = drawing.strokes[k]
             stroke.cyclic = cyclic
-            if cyclic:
+            if cyclic and hasattr(stroke, "fill_id"):  # 5.x only
                 stroke.fill_id = k + 1
             stroke.material_index = mat_idx
             for i, (pa, pb) in enumerate(zip(a, b)):
