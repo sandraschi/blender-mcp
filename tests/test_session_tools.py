@@ -1,308 +1,179 @@
 """
-Unit tests for blender_session tool (session_tools.py).
+Unit tests for the blender_session tool (session_tools.py).
 
-No live Blender required — process launch is mocked.
+No live Blender required: the window session (projects.session) and the bridge
+(execute_bpy_script) are mocked, so a Blender window open on this machine does
+not change the outcome.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+from blender_mcp.projects import depot
+
+_SESSION = "blender_mcp.projects.session"
+_EXEC = "blender_mcp.utils.blender_runtime.execute_bpy_script"
 
 
-def _reset_session_state():
-    """Reset the module-level session state between tests."""
-    import blender_mcp.tools.session_tools as st
+async def _call(args: dict) -> dict:
+    from blender_mcp.app import get_app
 
-    st._blender_process = None
-    st._blender_pid = None
-
-
-@pytest.fixture(autouse=True)
-def reset_session(monkeypatch):
-    _reset_session_state()
-    yield
-    _reset_session_state()
+    result = await get_app().call_tool("blender_session", args)
+    text = result.content[0].text if hasattr(result, "content") else str(result)
+    return json.loads(text)
 
 
-# ---------------------------------------------------------------------------
-# status operation
-# ---------------------------------------------------------------------------
+def _status(bridge: bool) -> dict:
+    return {"running": bridge, "bridge": bridge, "started_here": bridge, "pid": 1234 if bridge else None}
 
 
 class TestSessionStatus:
     @pytest.mark.asyncio
     async def test_status_not_running(self):
-        from blender_mcp.app import get_app
-
-        app = get_app()
-        result = await app.call_tool("blender_session", {"operation": "status"})
-        # Parse the text content
-        import json as _j
-
-        text = result.content[0].text if hasattr(result, "content") else str(result)
-        try:
-            data = _j.loads(text)
-        except Exception:
-            data = {}
-        assert data.get("running") is False or "not running" in str(data).lower()
+        with patch(f"{_SESSION}.status", AsyncMock(return_value=_status(False))):
+            data = await _call({"operation": "status"})
+        assert data["success"] is True
+        assert data["running"] is False
+        assert data["bridge"] is False
 
     @pytest.mark.asyncio
     async def test_status_running(self):
-        import blender_mcp.tools.session_tools as st
-
-        mock_proc = MagicMock()
-        mock_proc.poll.return_value = None  # still running
-        mock_proc.pid = 12345
-        st._blender_process = mock_proc
-        st._blender_pid = 12345
-
-        from blender_mcp.app import get_app
-
-        app = get_app()
-        result = await app.call_tool("blender_session", {"operation": "status"})
-        text = result.content[0].text if hasattr(result, "content") else str(result)
-        try:
-            data = json.loads(text)
-            assert data.get("running") is True
-            assert data.get("pid") == 12345
-        except Exception:
-            assert "12345" in text or "running" in text.lower()
-
-
-# ---------------------------------------------------------------------------
-# start operation
-# ---------------------------------------------------------------------------
+        with patch(f"{_SESSION}.status", AsyncMock(return_value=_status(True))):
+            data = await _call({"operation": "status"})
+        assert data["bridge"] is True
+        assert data["pid"] == 1234
 
 
 class TestSessionStart:
     @pytest.mark.asyncio
-    async def test_start_launches_process(self, tmp_path):
-        fake_exe = tmp_path / "blender.exe"
-        fake_exe.write_text("fake")
-
-        mock_proc = MagicMock()
-        mock_proc.poll.return_value = None
-        mock_proc.pid = 99999
-
-        with (
-            patch("blender_mcp.tools.session_tools._get_blender_exe", return_value=str(fake_exe)),
-            patch("subprocess.Popen", return_value=mock_proc),
-            patch("asyncio.sleep", AsyncMock()),
-        ):
-            from blender_mcp.app import get_app
-
-            app = get_app()
-            result = await app.call_tool("blender_session", {"operation": "start"})
-            text = result.content[0].text if hasattr(result, "content") else str(result)
-            try:
-                data = json.loads(text)
-                assert data.get("success") is True
-                assert data.get("pid") == 99999
-            except Exception:
-                assert "99999" in text or "started" in text.lower()
+    async def test_start_launches_window(self):
+        start = AsyncMock(return_value={"action": "started", **_status(True)})
+        with patch(f"{_SESSION}.start", start):
+            data = await _call({"operation": "start"})
+        assert data["success"] is True
+        assert data["action"] == "started"
+        start.assert_awaited_once_with(None, force=False)
 
     @pytest.mark.asyncio
-    async def test_start_already_running(self):
-        import blender_mcp.tools.session_tools as st
-
-        mock_proc = MagicMock()
-        mock_proc.poll.return_value = None
-        mock_proc.pid = 55555
-        st._blender_process = mock_proc
-        st._blender_pid = 55555
-
-        from blender_mcp.app import get_app
-
-        app = get_app()
-        result = await app.call_tool("blender_session", {"operation": "start"})
-        text = result.content[0].text if hasattr(result, "content") else str(result)
-        try:
-            data = json.loads(text)
-            assert data.get("success") is False
-        except Exception:
-            assert "already" in text.lower() or "55555" in text
+    async def test_start_opens_file(self, tmp_path):
+        blend = tmp_path / "x.blend"
+        blend.write_bytes(b"BLENDER")
+        start = AsyncMock(return_value={"action": "opened_in_running"})
+        with patch(f"{_SESSION}.start", start):
+            data = await _call({"operation": "start", "blend_file": str(blend), "force": True})
+        assert data["success"] is True
+        start.assert_awaited_once_with(str(blend), force=True)
 
     @pytest.mark.asyncio
-    async def test_start_exe_not_found(self):
-        with patch("blender_mcp.tools.session_tools._get_blender_exe", return_value="/nonexistent/blender"):
-            from blender_mcp.app import get_app
+    async def test_start_missing_file(self):
+        data = await _call({"operation": "start", "blend_file": "/nonexistent/x.blend"})
+        assert data["success"] is False
+        assert "not found" in data["message"].lower()
 
-            app = get_app()
-            result = await app.call_tool("blender_session", {"operation": "start"})
-            text = result.content[0].text if hasattr(result, "content") else str(result)
-            try:
-                data = json.loads(text)
-                assert data.get("success") is False
-            except Exception:
-                assert "not found" in text.lower() or "executable" in text.lower()
-
-
-# ---------------------------------------------------------------------------
-# stop operation
-# ---------------------------------------------------------------------------
+    @pytest.mark.asyncio
+    async def test_start_refused_dirty(self):
+        err = depot.DepotError("Blender has unsaved changes", status=409)
+        with patch(f"{_SESSION}.start", AsyncMock(side_effect=err)):
+            data = await _call({"operation": "start", "blend_file": __file__})
+        assert data["success"] is False
+        assert "unsaved" in data["message"]
 
 
 class TestSessionStop:
     @pytest.mark.asyncio
     async def test_stop_when_running(self):
-        import blender_mcp.tools.session_tools as st
-
-        mock_proc = MagicMock()
-        mock_proc.poll.return_value = None
-        mock_proc.pid = 77777
-        st._blender_process = mock_proc
-        st._blender_pid = 77777
-
-        from blender_mcp.app import get_app
-
-        app = get_app()
-        result = await app.call_tool("blender_session", {"operation": "stop"})
-        text = result.content[0].text if hasattr(result, "content") else str(result)
-        try:
-            data = json.loads(text)
-            assert data.get("success") is True
-            assert "77777" in data.get("message", "")
-        except Exception:
-            assert "stopped" in text.lower() or "77777" in text
-        # Process should be cleared
-        assert st._blender_pid is None
+        with patch(f"{_SESSION}.stop", AsyncMock(return_value=_status(False))):
+            data = await _call({"operation": "stop"})
+        assert data["success"] is True
 
     @pytest.mark.asyncio
     async def test_stop_when_not_running(self):
-        from blender_mcp.app import get_app
-
-        app = get_app()
-        result = await app.call_tool("blender_session", {"operation": "stop"})
-        text = result.content[0].text if hasattr(result, "content") else str(result)
-        try:
-            data = json.loads(text)
-            assert data.get("success") is True
-        except Exception:
-            assert "not running" in text.lower() or "no managed" in text.lower()
-
-
-# ---------------------------------------------------------------------------
-# run_script / demo — bridge path
-# ---------------------------------------------------------------------------
+        err = depot.DepotError("No Blender window started from here is running.", status=409)
+        with patch(f"{_SESSION}.stop", AsyncMock(side_effect=err)):
+            data = await _call({"operation": "stop"})
+        assert data["success"] is False
+        assert "no blender window" in data["message"].lower()
 
 
 class TestSessionRunScript:
     @pytest.mark.asyncio
-    async def test_run_script_no_bridge(self):
-        """Without bridge, should return session_used=False with helpful message."""
-        with patch(
-            "blender_mcp.app._exec_in_blender_session",
-            AsyncMock(return_value={"session_used": False, "output": "", "error": None, "success": False}),
-        ):
-            from blender_mcp.app import get_app
+    async def test_run_script_requires_script(self):
+        data = await _call({"operation": "run_script", "script": "  "})
+        assert data["success"] is False
 
-            app = get_app()
-            result = await app.call_tool(
-                "blender_session",
-                {
-                    "operation": "run_script",
-                    "script": "import bpy; print('hello')",
-                },
-            )
-            text = result.content[0].text if hasattr(result, "content") else str(result)
-            try:
-                data = json.loads(text)
-                assert data.get("success") is False
-                assert data.get("session_used") is False
-            except Exception:
-                assert "bridge" in text.lower() or "not connected" in text.lower()
+    @pytest.mark.asyncio
+    async def test_run_script_no_bridge(self):
+        run = AsyncMock(return_value={"success": False, "session_used": False, "mode": "unavailable"})
+        with patch(_EXEC, run):
+            data = await _call({"operation": "run_script", "script": "print(1)"})
+        assert data["success"] is False
+        assert "start" in data["message"]
+        assert run.await_args.kwargs["headless_fallback"] is False
 
     @pytest.mark.asyncio
     async def test_run_script_via_bridge(self):
-        """With bridge, script output returned."""
-        with patch(
-            "blender_mcp.app._exec_in_blender_session",
-            AsyncMock(
-                return_value={
-                    "session_used": True,
-                    "success": True,
-                    "output": "SCRIPT_DONE: test",
-                    "error": None,
-                }
-            ),
-        ):
-            from blender_mcp.app import get_app
+        run = AsyncMock(return_value={"success": True, "session_used": True, "output": "42", "error": None})
+        with patch(_EXEC, run):
+            data = await _call({"operation": "run_script", "script": "print(42)"})
+        assert data["success"] is True
+        assert data["output"] == "42"
 
-            app = get_app()
-            result = await app.call_tool(
-                "blender_session",
-                {
-                    "operation": "run_script",
-                    "script": "print('test')",
-                },
-            )
-            text = result.content[0].text if hasattr(result, "content") else str(result)
-            try:
-                data = json.loads(text)
-                assert data.get("success") is True
-                assert data.get("session_used") is True
-            except Exception:
-                assert "success" in text.lower()
+    @pytest.mark.asyncio
+    async def test_undo_runs_in_window(self):
+        run = AsyncMock(return_value={"success": True, "session_used": True, "output": "HISTORY_DONE"})
+        with patch(_EXEC, run):
+            data = await _call({"operation": "undo"})
+        assert data["success"] is True
+        assert "bpy.ops.ed.undo()" in run.await_args.args[0]
 
+
+class TestSessionDemo:
     @pytest.mark.asyncio
     async def test_demo_unknown(self):
-        from blender_mcp.app import get_app
+        data = await _call({"operation": "demo", "demo_name": "nonexistent_xyz"})
+        assert data["success"] is False
+        assert "available_demos" in data
 
-        app = get_app()
-        result = await app.call_tool(
-            "blender_session",
-            {
-                "operation": "demo",
-                "demo_name": "nonexistent_xyz",
-            },
-        )
-        text = result.content[0].text if hasattr(result, "content") else str(result)
-        try:
-            data = json.loads(text)
-            assert data.get("success") is False
-            assert "available_demos" in data
-        except Exception:
-            assert "unknown" in text.lower() or "available" in text.lower()
-
-    @pytest.mark.asyncio
-    async def test_demo_living_room_with_car(self, tmp_path, monkeypatch):
+    def test_demo_living_room_with_car(self):
         """Demo script should be loadable from data/scripts/demos.json."""
         import blender_mcp.tools.session_tools as st
 
-        # Point the demo loader at the real data/scripts dir
-        real_data = Path(__file__).parent.parent / "data" / "scripts"
-        if not (real_data / "demos.json").exists():
-            pytest.skip("demos.json not found — data directory may not be mounted")
-
+        if not (Path(__file__).parent.parent / "data" / "scripts" / "demos.json").exists():
+            pytest.skip("demos.json not found")
         script = st._get_demo_script("living_room_with_car")
         assert script is not None
         assert "bpy" in script
-        assert "SCRIPT_DONE" in script
 
 
-# ---------------------------------------------------------------------------
-# Unknown operation
-# ---------------------------------------------------------------------------
+class TestSessionTour:
+    @pytest.mark.asyncio
+    async def test_tour_steps_lists_real_tools(self):
+        from blender_mcp.app import get_app
+
+        data = await _call({"operation": "tour_steps"})
+        assert data["success"] is True
+        tool_names = {t.name for t in await get_app().list_tools()}
+        for step in data["steps"]:
+            assert step["tool"] in tool_names, step
+
+    @pytest.mark.asyncio
+    async def test_tour_step_needs_start(self):
+        from blender_mcp.projects import tour
+
+        tour._state.update(prepared=False, next=0, results=[])
+        data = await _call({"operation": "tour_step"})
+        assert data["success"] is False
+        assert "start the tour" in data["message"].lower()
 
 
 class TestSessionUnknown:
     @pytest.mark.asyncio
     async def test_unknown_op(self):
-        from blender_mcp.app import get_app
-
-        app = get_app()
-        result = await app.call_tool("blender_session", {"operation": "explode"})
-        text = result.content[0].text if hasattr(result, "content") else str(result)
-        try:
-            data = json.loads(text)
-            assert data.get("success") is False
-        except Exception:
-            assert "unknown" in text.lower() or "explode" in text.lower()
+        data = await _call({"operation": "explode"})
+        assert data["success"] is False
+        assert "tour_run" in data["available_operations"]

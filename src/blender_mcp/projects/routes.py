@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -10,7 +11,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from blender_mcp.projects import depot, runner, session
+from blender_mcp.projects import depot, runner, session, tour
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +140,33 @@ async def session_stop(request: Request) -> Any:
     return await session.stop()
 
 
+_tour_task: asyncio.Task | None = None
+
+
+async def tour_get(request: Request) -> Any:
+    return tour.snapshot()
+
+
+async def tour_prepare(request: Request) -> Any:
+    return await tour.prepare(force=bool((await _body(request)).get("force")))
+
+
+async def tour_step(request: Request) -> Any:
+    return await tour.step()
+
+
+async def tour_run(request: Request) -> Any:
+    """Start the remaining steps in the background; poll GET /api/v1/tour to follow."""
+    global _tour_task
+    if _tour_task and not _tour_task.done():
+        raise depot.DepotError("The tour is already running.", status=409)
+    if not tour.snapshot()["prepared"]:
+        raise depot.DepotError("Start the tour first (it opens an empty scene in Blender).", status=409)
+    _tour_task = asyncio.create_task(tour.run_all())
+    await asyncio.sleep(0)
+    return {**tour.snapshot(), "running": True}
+
+
 def routes() -> list[Route]:
     p = "/api/v1/projects"
     return [
@@ -156,4 +184,8 @@ def routes() -> list[Route]:
         Route("/api/v1/blender/session", _guard(session_status), methods=["GET"]),
         Route("/api/v1/blender/session/start", _guard(session_start), methods=["POST"]),
         Route("/api/v1/blender/session/stop", _guard(session_stop), methods=["POST"]),
+        Route("/api/v1/tour", _guard(tour_get), methods=["GET"]),
+        Route("/api/v1/tour/prepare", _guard(tour_prepare), methods=["POST"]),
+        Route("/api/v1/tour/step", _guard(tour_step), methods=["POST"]),
+        Route("/api/v1/tour/run", _guard(tour_run), methods=["POST"]),
     ]
