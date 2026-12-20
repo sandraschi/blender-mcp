@@ -64,6 +64,12 @@ async def set_render_engine(
         Dict containing operation status and render settings
     """
     engine = str(engine).upper()
+    # Accept short names and the 4.2-4.4 id; the script resolves EEVEE per version.
+    engine = {
+        "EEVEE": RENDER_ENGINE_EEVEE,
+        "BLENDER_EEVEE_NEXT": RENDER_ENGINE_EEVEE,
+        "WORKBENCH": RENDER_ENGINE_WORKBENCH,
+    }.get(engine, engine)
     valid_engines = [RENDER_ENGINE_EEVEE, RENDER_ENGINE_CYCLES, RENDER_ENGINE_WORKBENCH]
     if engine not in valid_engines:
         return {
@@ -85,8 +91,8 @@ async def set_render_engine(
 def configure_render_engine():
     scene = bpy.context.scene
 
-    # Set the render engine
-    scene.render.engine = '{engine}'
+    # Set the render engine (EEVEE id differs: 4.2-4.4 BLENDER_EEVEE_NEXT, 5.x BLENDER_EEVEE)
+    scene.render.engine = _mcp_eevee_engine() if '{engine}' == '{RENDER_ENGINE_EEVEE}' else '{engine}'
 
     # Common settings (preserve resolution unless overridden via kwargs)
     res_x = {resolution_x}
@@ -104,28 +110,42 @@ def configure_render_engine():
         scene.cycles.adaptive_threshold = {adaptive_threshold}
         scene.cycles.tile_size = {tile_size}
 
-        # Enable GPU if available
-        if bpy.app.version >= (2, 80, 0):
-            if '{device}'.upper() in ['GPU', 'GPU_COMPATIBLE']:
-                bpy.context.preferences.addons['cycles'].preferences.compute_device_type = 'CUDA'
-                bpy.context.preferences.addons['cycles'].preferences.get_devices()
-                for d in bpy.context.preferences.addons['cycles'].preferences.devices:
-                    d['use'] = 1
+        # Enable a GPU backend if one exists; fall back to CPU instead of failing
+        if '{device}'.upper() in ['GPU', 'GPU_COMPATIBLE']:
+            prefs = bpy.context.preferences.addons['cycles'].preferences
+            enabled = []
+            for backend in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI', 'METAL'):
+                try:
+                    prefs.compute_device_type = backend
+                except TypeError:
+                    continue
+                prefs.get_devices()
+                gpus = [d for d in prefs.devices if d.type != 'CPU']
+                if gpus:
+                    for d in gpus:
+                        d.use = True  # attribute access; d['use'] was removed in 5.0
+                    enabled = [d.name for d in gpus]
+                    break
+            if not enabled:
+                scene.cycles.device = 'CPU'
 
     elif '{engine}' == '{RENDER_ENGINE_EEVEE}':
-        # EEVEE specific settings
+        # EEVEE specific settings. Bloom left EEVEE in 4.2 (use a compositor
+        # Glare node instead); motion blur moved to RenderSettings in 4.2.
         scene.eevee.taa_render_samples = {samples}
-        scene.eevee.use_bloom = {str(use_bloom).lower()}
-        scene.eevee.bloom_threshold = {bloom_threshold}
-        scene.eevee.use_motion_blur = {str(use_motion_blur).lower()}
-        scene.eevee.motion_blur_steps = {motion_blur_steps}
+        _mcp_set(scene.eevee, 'use_bloom', {use_bloom!r})
+        _mcp_set(scene.eevee, 'bloom_threshold', {bloom_threshold})
+        if not _mcp_set(scene.eevee, 'use_motion_blur', {use_motion_blur!r}):
+            _mcp_set(scene.render, 'use_motion_blur', {use_motion_blur!r})
+        _mcp_set(scene.eevee, 'motion_blur_steps', {motion_blur_steps})
 
     return {{
         'status': 'SUCCESS',
-        'engine': '{engine}',
-        'device': '{device}',
+        'engine': scene.render.engine,
+        'device': scene.cycles.device if scene.render.engine == 'CYCLES' else None,
         'samples': {samples},
-        'use_denoising': {str(use_denoising).lower()}
+        'use_denoising': {use_denoising!r},
+        'skipped_settings': list(_mcp_skipped),
     }}
 
 try:
@@ -205,76 +225,79 @@ async def configure_render_layers(
     exclude_raytrace = kwargs.get("exclude_raytrace", False)
     light_override = kwargs.get("light_override", None)
 
+    # Settings Blender removed long ago (use_halo, use_ztransp, use_strand,
+    # use_sky, use_edge_enhance, use_all_z, ...) are applied only where they
+    # still exist and reported in 'skipped_settings'. Passes live on the view
+    # layer itself (Cycles-only passes on view_layer.cycles).
+    layer_flags = {
+        "use_solid": use_solid,
+        "use_halo": use_halo,
+        "use_ztransp": use_ztransp,
+        "use_strand": use_strand,
+        "use_freestyle": use_freestyle,
+        "use_sky": use_sky,
+        "use_edge_enhance": use_edge_enhance,
+        "use_all_z": use_all_z,
+        "exclude_raytraced": exclude_raytrace,
+    }
+    passes = {
+        "use_pass_combined": use_pass_combined,
+        "use_pass_z": use_pass_z,
+        "use_pass_normal": use_pass_normal,
+        "use_pass_diffuse_direct": use_pass_diffuse,
+        "use_pass_diffuse_indirect": use_pass_diffuse,
+        "use_pass_diffuse_color": use_pass_diffuse,
+        "use_pass_glossy_direct": use_pass_glossy,
+        "use_pass_glossy_indirect": use_pass_glossy,
+        "use_pass_glossy_color": use_pass_glossy,
+        "use_pass_ambient_occlusion": use_pass_ambient_occlusion,
+        "use_pass_shadow": use_pass_shadow,
+        "use_pass_emit": use_pass_emit,
+        "use_pass_environment": use_pass_environment,
+        "use_pass_indirect": use_pass_indirect,
+        "use_pass_reflection": use_pass_reflection,
+        "use_pass_refraction": use_pass_refraction,
+        "use_pass_uv": use_pass_uv,
+        "use_pass_mist": use_pass_mist,
+        "use_pass_object_index": use_pass_object_index,
+        "use_pass_material_index": use_pass_material_index,
+        "use_pass_vector": use_pass_vector,
+        "use_pass_cryptomatte_object": use_pass_cryptomatte_object,
+        "use_pass_cryptomatte_material": use_pass_cryptomatte_material,
+        "use_pass_cryptomatte_asset": use_pass_cryptomatte_asset,
+        "use_pass_shadow_catcher": use_pass_shadow_catcher,
+    }
     script = f"""
 
 def configure_layers():
     scene = bpy.context.scene
 
-    # Get or create the render layer
-    rl = scene.view_layers.get('{layer_name}')
-    if not rl:
-        rl = scene.view_layers.new('{layer_name}')
+    # Get or create the view layer (the active one is per window, not per scene)
+    rl = scene.view_layers.get({layer_name!r}) or scene.view_layers.new({layer_name!r})
+    if bpy.context.window is not None:
+        bpy.context.window.view_layer = rl
 
-    # Set as active render layer
-    scene.view_layers.active = rl
+    for attr, value in {layer_flags!r}.items():
+        _mcp_set(rl, attr, value)
 
-    # Basic layer settings
-    rl.use_solid = {str(use_solid).lower()}
-    rl.use_halo = {str(use_halo).lower()}
-    rl.use_ztransp = {str(use_ztransp).lower()}
-    rl.use_strand = {str(use_strand).lower()}
-    rl.use_freestyle = {str(use_freestyle).lower()}
-    rl.use_sky = {str(use_sky).lower()}
-    rl.use_edge_enhance = {str(use_edge_enhance).lower()}
-    rl.use_all_z = {str(use_all_z).lower()}
-    rl.exclude_raytraced = {str(exclude_raytrace).lower()}
+    cycles_rl = getattr(rl, 'cycles', None)
+    for attr, value in {passes!r}.items():
+        if hasattr(rl, attr):
+            setattr(rl, attr, value)
+        elif cycles_rl is not None and hasattr(cycles_rl, attr):
+            setattr(cycles_rl, attr, value)
+        else:
+            _mcp_skipped.append('ViewLayer.' + attr)
 
-    # Configure render passes
-    rl.cycles.use_pass_combined = {str(use_pass_combined).lower()}
-    rl.cycles.use_pass_z = {str(use_pass_z).lower()}
-    rl.cycles.use_pass_normal = {str(use_pass_normal).lower()}
-    rl.cycles.use_pass_diffuse_direct = {str(use_pass_diffuse).lower()}
-    rl.cycles.use_pass_diffuse_indirect = {str(use_pass_diffuse).lower()}
-    rl.cycles.use_pass_diffuse_color = {str(use_pass_diffuse).lower()}
-    rl.cycles.use_pass_glossy_direct = {str(use_pass_glossy).lower()}
-    rl.cycles.use_pass_glossy_indirect = {str(use_pass_glossy).lower()}
-    rl.cycles.use_pass_glossy_color = {str(use_pass_glossy).lower()}
-    rl.cycles.use_pass_ambient_occlusion = {str(use_pass_ambient_occlusion).lower()}
-    rl.cycles.use_pass_shadow = {str(use_pass_shadow).lower()}
-    rl.cycles.use_pass_emit = {str(use_pass_emit).lower()}
-    rl.cycles.use_pass_environment = {str(use_pass_environment).lower()}
-    rl.cycles.use_pass_indirect = {str(use_pass_indirect).lower()}
-    rl.cycles.use_pass_reflection = {str(use_pass_reflection).lower()}
-    rl.cycles.use_pass_refraction = {str(use_pass_refraction).lower()}
-    rl.cycles.use_pass_uv = {str(use_pass_uv).lower()}
-    rl.cycles.use_pass_mist = {str(use_pass_mist).lower()}
-    rl.cycles.use_pass_object_index = {str(use_pass_object_index).lower()}
-    rl.cycles.use_pass_material_index = {str(use_pass_material_index).lower()}
-    rl.cycles.use_pass_vector = {str(use_pass_vector).lower()}
-    rl.cycles.use_pass_cryptomatte_object = {str(use_pass_cryptomatte_object).lower()}
-    rl.cycles.use_pass_cryptomatte_material = {str(use_pass_cryptomatte_material).lower()}
-    rl.cycles.use_pass_cryptomatte_asset = {str(use_pass_cryptomatte_asset).lower()}
-    rl.cycles.use_pass_shadow_catcher = {str(use_pass_shadow_catcher).lower()}
-
-    # Light override
-    if '{light_override}' is not None:
-        rl.light_override = bpy.data.objects.get('{light_override}')
+    light_override = {(light_override or "")!r}
+    if light_override:
+        _mcp_set(rl, 'light_override', bpy.data.objects.get(light_override))
 
     return {{
         'status': 'SUCCESS',
         'render_layer': rl.name,
-        'settings': {{
-            'use_solid': {str(use_solid).lower()},
-            'use_halo': {str(use_halo).lower()},
-            'use_ztransp': {str(use_ztransp).lower()},
-            'use_strand': {str(use_strand).lower()},
-            'use_freestyle': {str(use_freestyle).lower()},
-            'use_sky': {str(use_sky).lower()},
-            'use_edge_enhance': {str(use_edge_enhance).lower()},
-            'use_all_z': {str(use_all_z).lower()},
-            'exclude_raytraced': {str(exclude_raytrace).lower()},
-            'light_override': '{light_override}'
-        }}
+        'settings': {layer_flags!r},
+        'skipped_settings': list(_mcp_skipped),
     }}
 
 try:
@@ -286,40 +309,7 @@ except Exception as e:
     }}
 
 print(str(result))
-""".format(
-        layer_name=layer_name,
-        use_solid=use_solid,
-        use_halo=use_halo,
-        use_ztransp=use_ztransp,
-        use_strand=use_strand,
-        use_freestyle=use_freestyle,
-        use_sky=use_sky,
-        use_edge_enhance=use_edge_enhance,
-        use_all_z=use_all_z,
-        exclude_raytrace=exclude_raytrace,
-        light_override=light_override or "",
-        use_pass_combined=use_pass_combined,
-        use_pass_z=use_pass_z,
-        use_pass_normal=use_pass_normal,
-        use_pass_diffuse=use_pass_diffuse,
-        use_pass_glossy=use_pass_glossy,
-        use_pass_ambient_occlusion=use_pass_ambient_occlusion,
-        use_pass_shadow=use_pass_shadow,
-        use_pass_emit=use_pass_emit,
-        use_pass_environment=use_pass_environment,
-        use_pass_indirect=use_pass_indirect,
-        use_pass_reflection=use_pass_reflection,
-        use_pass_refraction=use_pass_refraction,
-        use_pass_uv=use_pass_uv,
-        use_pass_mist=use_pass_mist,
-        use_pass_object_index=use_pass_object_index,
-        use_pass_material_index=use_pass_material_index,
-        use_pass_vector=use_pass_vector,
-        use_pass_cryptomatte_object=use_pass_cryptomatte_object,
-        use_pass_cryptomatte_material=use_pass_cryptomatte_material,
-        use_pass_cryptomatte_asset=use_pass_cryptomatte_asset,
-        use_pass_shadow_catcher=use_pass_shadow_catcher,
-    )
+"""
 
     try:
         output = await _executor.execute_script(script)
@@ -495,80 +485,81 @@ def setup_post_processing():
     eevee = scene.eevee
 
     # Basic settings
-    {settings_str}
+{settings_str}
 
-    # Bloom
-    eevee.use_bloom = {str(use_bloom).lower()}
-    if {str(use_bloom).lower()}:
-        eevee.bloom_threshold = bloom_threshold
-        eevee.bloom_radius = bloom_radius
-        eevee.bloom_color = bloom_color
+    # Many EEVEE Legacy settings were removed in 4.2 (bloom, SSR, cube/cascade
+    # shadow sizes) and 5.0 (use_gtao). _mcp_set applies what this Blender has
+    # and lists the rest in 'skipped_settings' instead of failing.
 
-    # SSAO
-    eevee.use_gtao = {str(use_ssao).lower()}
-    if {str(use_ssao).lower()}:
-        eevee.gtao_factor = ssao_factor
-        eevee.gtao_distance = ssao_distance
+    # Bloom (EEVEE Legacy only; on 4.2+ use the compositor glow effect)
+    _mcp_set(eevee, 'use_bloom', {use_bloom!r})
+    if {use_bloom!r}:
+        _mcp_set(eevee, 'bloom_threshold', bloom_threshold)
+        _mcp_set(eevee, 'bloom_radius', bloom_radius)
+        _mcp_set(eevee, 'bloom_color', bloom_color)
 
-    # Motion Blur
-    eevee.use_motion_blur = {str(use_motion_blur).lower()}
-    if {str(use_motion_blur).lower()}:
-        eevee.motion_blur_shutter = motion_blur_shutter
+    # Ambient occlusion
+    _mcp_set(eevee, 'use_gtao', {use_ssao!r})
+    if {use_ssao!r}:
+        _mcp_set(eevee, 'gtao_factor', ssao_factor)
+        _mcp_set(eevee, 'gtao_distance', ssao_distance)
 
-    # Depth of Field
-    eevee.use_dof = {str(use_dof).lower()}
-    if {str(use_dof).lower()}:
-        if dof_focus_object:
-            focus_obj = bpy.data.objects.get(dof_focus_object)
+    # Motion blur (RenderSettings since 4.2)
+    if not _mcp_set(eevee, 'use_motion_blur', {use_motion_blur!r}):
+        scene.render.use_motion_blur = {use_motion_blur!r}
+    if {use_motion_blur!r} and not _mcp_set(eevee, 'motion_blur_shutter', motion_blur_shutter):
+        scene.render.motion_blur_shutter = motion_blur_shutter
+
+    # Depth of field lives on the camera data
+    if scene.camera is not None:
+        dof = scene.camera.data.dof
+        dof.use_dof = {use_dof!r}
+        if {use_dof!r}:
+            focus_obj = bpy.data.objects.get(dof_focus_object) if dof_focus_object else None
             if focus_obj:
-                scene.camera.data.dof.focus_object = focus_obj
-        else:
-            scene.camera.data.dof.focus_distance = dof_focus_distance
-        scene.camera.data.dof.aperture_fstop = dof_fstop
-        scene.camera.data.dof.aperture_blades = dof_blades
+                dof.focus_object = focus_obj
+            else:
+                dof.focus_distance = dof_focus_distance
+            dof.aperture_fstop = dof_fstop
+            dof.aperture_blades = dof_blades
 
     # Volumetrics
-    eevee.use_volumetric_lights = {str(settings["use_volumetric_lights"]).lower()}
-    eevee.use_volumetric_shadows = {str(settings["use_volumetric_shadows"]).lower()}
-    eevee.volumetric_tile_size = volumetric_tile_size
-    eevee.volumetric_samples = volumetric_samples
+    _mcp_set(eevee, 'use_volumetric_lights', use_volumetric_lights)
+    _mcp_set(eevee, 'use_volumetric_shadows', use_volumetric_shadows)
+    _mcp_set(eevee, 'volumetric_tile_size', volumetric_tile_size)
+    _mcp_set(eevee, 'volumetric_samples', volumetric_samples)
 
     # SSS
-    eevee.sss_samples = sss_samples
+    _mcp_set(eevee, 'sss_samples', sss_samples)
 
-    # Screen Space Reflections
-    eevee.use_ssr = {str(settings["use_screen_space_reflections"]).lower()}
-    eevee.use_ssr_refraction = {str(settings["use_screen_space_reflections"]).lower()}
-    eevee.ssr_quality = ssr_quality
-    eevee.ssr_thickness = ssr_thickness
-    eevee.ssr_max_roughness = ssr_max_roughness
+    # Screen space reflections (EEVEE Legacy)
+    _mcp_set(eevee, 'use_ssr', use_screen_space_reflections)
+    _mcp_set(eevee, 'use_ssr_refraction', use_screen_space_reflections)
+    _mcp_set(eevee, 'ssr_quality', ssr_quality)
+    _mcp_set(eevee, 'ssr_thickness', ssr_thickness)
+    _mcp_set(eevee, 'ssr_max_roughness', ssr_max_roughness)
 
     # Anti-aliasing
     eevee.taa_render_samples = taa_samples
-    eevee.use_taa_reprojection = {str(settings["use_taa"]).lower()}
-    eevee.use_taa = {str(settings["use_taa"]).lower()}
-    eevee.use_gtao = {str(settings["use_ambient_occlusion"]).lower()}
+    _mcp_set(eevee, 'use_taa_reprojection', use_taa)
 
-    # Shadows
-    eevee.shadow_cube_size = '1024' if shadow_quality in ['HIGH', 'ULTRA'] else '512'
-    eevee.shadow_cascade_size = '1024' if shadow_quality == 'ULTRA' else '512'
+    # Shadows (EEVEE Legacy sizes)
+    _mcp_set(eevee, 'shadow_cube_size', '1024' if shadow_quality in ['HIGH', 'ULTRA'] else '512')
+    _mcp_set(eevee, 'shadow_cascade_size', '1024' if shadow_quality == 'ULTRA' else '512')
 
     # Color Management
     scene.view_settings.exposure = exposure
     scene.view_settings.gamma = gamma
-    scene.sequencer_colorspace_settings.name = 'sRGB'  # Default color space
-
-    # Update the viewport
-    bpy.context.view_layer.update()
 
     return {{
         'status': 'SUCCESS',
         'settings': {{
-            'bloom': {str(use_bloom).lower()},
-            'ssao': {str(use_ssao).lower()},
-            'motion_blur': {str(use_motion_blur).lower()},
-            'dof': {str(use_dof).lower()}
-        }}
+            'bloom': {use_bloom!r},
+            'ssao': {use_ssao!r},
+            'motion_blur': {use_motion_blur!r},
+            'dof': {use_dof!r}
+        }},
+        'skipped_settings': list(_mcp_skipped),
     }}
 
 try:

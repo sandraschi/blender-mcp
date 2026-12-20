@@ -99,6 +99,18 @@ def _mcp_comp_output(tree):
     return node or tree.nodes.new("NodeGroupOutput")
 
 
+_mcp_skipped = []
+
+
+def _mcp_set(obj, attr, value):
+    """Set ``obj.attr`` when this Blender has it; record and skip removed settings."""
+    if hasattr(obj, attr):
+        setattr(obj, attr, value)
+        return True
+    _mcp_skipped.append(f"{{type(obj).__name__}}.{{attr}}")
+    return False
+
+
 def _mcp_set_file_format(image_settings, file_format):
     """Set an output file format; 5.x needs ``media_type='VIDEO'`` before ``FFMPEG``."""
     if hasattr(image_settings, "media_type"):

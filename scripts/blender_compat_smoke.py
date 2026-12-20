@@ -236,6 +236,9 @@ CASES: list[Case] = [
     Case("rendering", "rendering_handler", "set_render_engine", {"engine": "EEVEE"}),
     Case("rendering", "rendering_handler", "set_render_engine", {"engine": "CYCLES"}),
     Case("rendering", "rendering_handler", "setup_post_processing", {}),
+    Case("rendering", "rendering_handler", "setup_post_processing", {"use_dof": True, "use_motion_blur": True}),
+    Case("rendering", "rendering_handler", "configure_render_layers", {"layer_name": "Beauty"}),
+    Case("rendering", "rendering_handler", "set_render_engine", {"engine": "WORKBENCH"}),
     # grease pencil (GPv3 since 4.3)
     Case("grease_pencil", "grease_pencil_handler", "create_grease_pencil", {"name": "GP"}),
     Case(
