@@ -1,6 +1,13 @@
 ## [Unreleased]
 
 ### Added
+- **Find models** (Repository page; REST `/api/v1/assets/*`): Poly Haven search (name, tags,
+  description; cached list) and download (glTF + .bin + textures, 1k), Sketchfab search and download
+  links from the browser (its API answers server clients with an AWS WAF challenge but allows CORS),
+  archive fetched by the backend from Sketchfab storage only (host allowlist), zip paths checked.
+  Licence, author and source shown on every result and written to `LICENSE.txt` with each download.
+  Import into the open Blender window through `blender_import`. Shared key store `utils/keys.py`
+  (Tripo now uses it; `GET/PUT /api/v1/keys/{service}`).
 - **Tripo models** (Repository page; REST `/api/v1/tripo/*`): API key setting (Settings page, checked
   against Tripo, stored server-side in `~/.blender-mcp/keys.json`, never returned), credit balance, your
   generations (Tripo usage history, last 31 days) merged with a local index searchable by prompt,

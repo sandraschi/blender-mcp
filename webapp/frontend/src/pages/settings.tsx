@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getConfig, listLocalModels, updateConfig } from "../api/mcp";
+import { SketchfabTokenSettings } from "../components/ModelSearch";
 import { TripoKeySettings } from "../components/TripoPanel";
 
 type LLMProvider = "ollama" | "lmstudio" | "cloud";
@@ -510,6 +511,8 @@ export default function Settings() {
         </div>
 
         <TripoKeySettings />
+
+        <SketchfabTokenSettings />
 
         {/* Blender Connection */}
         <div className="bg-card border border-border rounded-lg p-6">
