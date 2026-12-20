@@ -238,7 +238,7 @@ function Layout() {
 
         <div className="p-4 border-t border-border bg-muted/20">
           <ConnectionStatus />
-          <div className="text-xs text-muted-foreground text-center mt-1">v0.10.0</div>
+          <div className="text-xs text-muted-foreground text-center mt-1">v{import.meta.env.VITE_APP_VERSION}</div>
         </div>
       </div>
 
