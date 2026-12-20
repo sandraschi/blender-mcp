@@ -290,6 +290,13 @@ except Exception as e:
             if not script or not script.strip():
                 raise BlenderScriptError(script, "Empty or whitespace-only script provided")
 
+            # A live Blender window with the bridge wins: the change shows up there and
+            # persists between calls. Headless runs start from a factory scene each time.
+            if blend_file is None:
+                live = await self._execute_in_live_session(script, script_id, timeout)
+                if live is not None:
+                    return live
+
             # Create temporary script file with error handling wrapper
             wrapped_script = self._wrap_script_with_error_handling(with_compat(script), script_id)
             script_path = self._write_temp_script(wrapped_script, script_id)
@@ -334,6 +341,51 @@ except Exception as e:
             error_msg = f"Unexpected error during script execution: {e!s}"
             logger.error(f"{error_msg}: {script_id}")
             raise BlenderScriptError(script, error_msg)
+
+    async def _execute_in_live_session(self, script: str, script_id: str, timeout: int) -> str | None:
+        """Run the script in the bridged Blender window; None when no window is reachable.
+
+        Same markers as the headless wrapper (so callers parse the output the same
+        way), but no sys.exit: that would raise SystemExit inside the window's timer.
+        Each successful call is pushed as one undo step, so Ctrl+Z in Blender (or
+        blender_session operation=undo) reverts exactly that tool call.
+        """
+        if os.environ.get("BLENDER_MCP_LIVE_SESSION", "1").lower() in ("0", "false", "off", "no"):
+            return None
+        from .blender_runtime import BRIDGE_HOST, BRIDGE_PORT, _send_socket_cmd
+
+        try:
+            pong = await asyncio.to_thread(_send_socket_cmd, BRIDGE_HOST, BRIDGE_PORT, {"type": "ping"}, 1)
+        except (OSError, ConnectionError, ValueError):
+            return None
+        if not (pong or {}).get("result", {}).get("pong"):
+            return None
+
+        body = self._indent_script(with_compat(script), 4)
+        code = (
+            f"import traceback, bpy\nprint('BLENDER_SCRIPT_START: {script_id}')\ntry:\n{body}\n"
+            f"    print('BLENDER_SCRIPT_SUCCESS: {script_id}')\n"
+            f"    try:\n        bpy.ops.ed.undo_push(message='MCP: {script_id}')\n"
+            f"    except Exception:\n        pass\n"
+            f"    for _w in bpy.context.window_manager.windows:\n"
+            f"        for _a in _w.screen.areas:\n            _a.tag_redraw()\n"
+            f"except Exception as user_error:\n"
+            f"    print('BLENDER_SCRIPT_ERROR: {script_id} - ' + str(user_error).replace(chr(10), ' '))\n"
+            f"    print('BLENDER_SCRIPT_TRACEBACK: {script_id} - ' + traceback.format_exc().replace(chr(10), ' | '))\n"
+        )
+        logger.info(f"Executing in live Blender session: {script_id}")
+        reply = await asyncio.to_thread(
+            _send_socket_cmd,
+            BRIDGE_HOST,
+            BRIDGE_PORT,
+            {"type": "execute_code", "params": {"code": code}},
+            max(timeout, 30),
+        )
+        inner = reply.get("result", reply) if isinstance(reply, dict) else {}
+        output = inner.get("output") or ""
+        if reply.get("status") != "success" or inner.get("error"):
+            raise BlenderScriptError(script, f"Live session error: {inner.get('error') or reply.get('message')}")
+        return self._process_script_output(output, "", script_id)
 
     def _wrap_script_with_error_handling(self, script: str, script_id: str) -> str:
         """Wrap user script with comprehensive error handling."""

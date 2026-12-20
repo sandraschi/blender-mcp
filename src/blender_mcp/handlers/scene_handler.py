@@ -106,11 +106,11 @@ async def set_active_scene(scene_name: str) -> str:
         str: Confirmation message
     """
     script = f'''
-if "{scene_name}" in bpy.data.scenes:
-    bpy.context.window.scene = bpy.data.scenes["{scene_name}"]
-    print(f"Set active scene to: {{bpy.context.scene.name}}")
-else:
-    print(f"Error: Scene '{scene_name}' not found")
+if "{scene_name}" not in bpy.data.scenes:
+    raise RuntimeError("Scene '{scene_name}' not found")
+# bpy.context.window is None in background runs and in the bridge's timer: use the window list
+for _win in bpy.context.window_manager.windows:
+    _win.scene = bpy.data.scenes["{scene_name}"]
 '''
     await _executor.execute_script(script)
     return f"Set active scene to: {scene_name}"

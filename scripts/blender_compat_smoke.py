@@ -667,6 +667,7 @@ def main() -> int:
     ap.add_argument("--only", help="Run only this case group (animation, vse, compositor, ...)")
     args = ap.parse_args()
     os.environ["BLENDER_EXECUTABLE"] = args.blender
+    os.environ["BLENDER_MCP_LIVE_SESSION"] = "0"  # cases need a factory scene, never a user's open window
     make_fixtures(args.blender)
     ver = subprocess.run([args.blender, "--version"], capture_output=True, text=True, check=False).stdout
     parts = ver.split("Blender ", 1)[1].split()[0].split(".") if "Blender " in ver else ["0", "0"]

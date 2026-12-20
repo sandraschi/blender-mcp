@@ -10,7 +10,10 @@ Usage:
 """
 
 import asyncio
+import os
 import sys
+
+os.environ.setdefault("BLENDER_MCP_LIVE_SESSION", "0")  # probe headless; never touch an open window
 
 from fastmcp import Client
 
