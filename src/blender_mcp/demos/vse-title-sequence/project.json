@@ -1,0 +1,8 @@
+{
+  "title": "VSE Title Sequence",
+  "description": "A 6-second edit built entirely in the Video Sequencer: a 3D orbit shot cut in as a Scene strip between colour title cards, text titles and a lower third, cross-dissolves and a fade to black.",
+  "category": "video-editing",
+  "tags": ["vse", "sequencer", "text-strips", "transitions"],
+  "min_blender": "4.2",
+  "thumbnail_frame": 62
+}

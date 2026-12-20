@@ -1,0 +1,8 @@
+{
+  "title": "Grease Pencil Landscape",
+  "description": "A hand-drawn landscape built stroke by stroke with the Grease Pencil v3 API: filled hills, a house, birds and grass on separate layers, and a sun that rises over 48 frames.",
+  "category": "grease-pencil",
+  "tags": ["grease-pencil", "2d", "layers", "animation"],
+  "min_blender": "4.3",
+  "thumbnail_frame": 30
+}
