@@ -9,6 +9,7 @@ Control Blender from Claude Desktop (or Cursor) via MCP.
 
 | Artifact | Link | Required? |
 |----------|------|-----------|
+| **Desktop app** (`blender-mcp-*-setup.exe`, webapp + server; unsigned, so on the SmartScreen warning choose **More info > Run anyway**) | [Latest release](https://github.com/sandraschi/blender-mcp/releases/latest) | No - for the webapp |
 | **MCP server** (`blender-mcp-*.mcpb`) | [Latest release](https://github.com/sandraschi/blender-mcp/releases/latest) | Yes |
 | **Blender 4.2+** (tested 4.4, 5.3) | [blender.org/download](https://www.blender.org/download/) | Yes (for 3D tools) |
 | **Bridge addon** (`blender_bridge_addon.py`) | [Download from release](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) | No — live viewport only |

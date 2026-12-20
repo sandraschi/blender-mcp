@@ -1,6 +1,18 @@
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-20
+
 ### Added
+- **Project depot.** One folder per project (`project.json`, `scene.blend`, `thumbnail.png`,
+  `build.py`) under `projects/` in a checkout, `~/.blender-mcp/projects` otherwise
+  (`BLENDER_MCP_PROJECTS_DIR` overrides). REST API for list, create, open, rebuild,
+  thumbnail, duplicate, delete (to trash) and restore demos.
+- **Projects page in the webapp**: search, category filter, sort, grid/list, paging,
+  details drawer with build record, log and build script. Open builds an unbuilt project
+  and loads it into the running Blender.
+- **Start Blender** from the webapp (top bar and dashboard): launches the Blender GUI with the
+  bridge addon and shows its live state; replaces the placeholder header buttons.
+- **8 demo projects** with thumbnails, all building on Blender 4.4 and 5.3.
 - **Blender 5.x support.** Smoke-tested against real Blender 5.3.1 and 4.4.0 with
   `scripts/blender_compat_smoke.py`, which runs the actual handler functions headless
   (104 cases on 5.3, 103 on 4.4: animation, lighting, VSE, compositor, rendering, materials, import/export,
@@ -13,6 +25,16 @@
   instead of a fixed 4.x list.
 
 ### Fixed
+- Bridge addon: the TCP bridge stopped answering after opening any .blend (non-persistent
+  timer), and the GUI bootstrap never loaded the addon (`hasattr` on `bpy.ops` is always true).
+  Bridge port moved from 10850 (monitoring-mcp's) to its own registered port 11267.
+- Grease Pencil on 5.x: closed strokes had no fill (`fill_id`) and colours came out near
+  black (layer lighting on by default).
+- Compatibility smoke harness passed cases whose script caught and printed its own error
+  (repr escaping hid `'status': 'ERROR'`); it now parses every printed result.
+- Desktop app (NSIS): runs its backend on its own port 11269 so it works beside the dev
+  stack; explicit CSP (was `null`, which blocks backend requests); bundled backend is looked
+  up in `resources/` first; Start Blender works in the installed app (bridge addon bundled).
 - `blender_furniture` failed on every call (undeclared loguru import, four handlers that
   did not exist, the rest running bpy in the server against a mock). Rebuilt on
   `blender_side/furniture_build.py`, which runs inside Blender: 29 types across table,

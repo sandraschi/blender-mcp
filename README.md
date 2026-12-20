@@ -14,6 +14,7 @@ with glowing eyes and watch it build in Blender.
 
 | Download | What it is |
 |----------|------------|
+| [**blender-mcp-*-setup.exe**](https://github.com/sandraschi/blender-mcp/releases/latest) | Desktop app: webapp (Projects, Start Blender) + server in one install. Unsigned: on the SmartScreen warning choose **More info > Run anyway** |
 | [**blender-mcp-*.mcpb**](https://github.com/sandraschi/blender-mcp/releases/latest) | MCP server for Claude Desktop |
 | [**Blender**](https://www.blender.org/download/) | 3D app (install separately, never bundled) |
 | [**blender_bridge_addon.py**](https://github.com/sandraschi/blender-mcp/releases/latest/download/blender_bridge_addon.py) *(optional)* | Live viewport only — skip for headless use |
