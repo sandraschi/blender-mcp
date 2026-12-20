@@ -2,29 +2,65 @@
 
 import logging
 import os
+import shutil
 from pathlib import Path
 
 from blender_mcp.compat import *
 
 logger = logging.getLogger(__name__)
 
-# Default Blender executable - tries common install locations, overridden by BLENDER_EXECUTABLE env var
-_DEFAULT_BLENDER_CANDIDATES = [
-    r"C:\Program Files\Blender Foundation\Blender 4.4\blender.exe",
-    r"C:\Program Files\Blender Foundation\Blender 4.3\blender.exe",
-    r"C:\Program Files\Blender Foundation\Blender 4.2\blender.exe",
+# Minimum supported Blender (major, minor). 4.2 is the oldest LTS the generated
+# scripts still shim for; 4.4 and 5.3 are the versions actually exercised.
+MIN_BLENDER_VERSION = (4, 2)
+
+_UNIX_BLENDER_CANDIDATES = [
     "/usr/bin/blender",
     "/usr/local/bin/blender",
     "/snap/bin/blender",
+    "/Applications/Blender.app/Contents/MacOS/Blender",
 ]
 
 
+def _version_key(folder: Path) -> tuple[int, ...]:
+    """Sort key from a 'Blender 5.3' style folder name; unparseable names sort last."""
+    parts = folder.name.replace("Blender", "").strip().split(".")
+    try:
+        return tuple(int(p) for p in parts)
+    except ValueError:
+        return (0,)
+
+
+def find_blender_candidates() -> list[str]:
+    """Return installed Blender executables, newest version first.
+
+    Scans every ``Blender Foundation\\Blender X.Y`` folder under Program Files
+    (any version, so new releases are picked up without a code change), then
+    the PATH, then the usual Linux/macOS locations. Folders without a
+    ``blender.exe`` (leftover data folders) are skipped.
+    """
+    found: list[str] = []
+    for root_env in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA"):
+        root = os.environ.get(root_env)
+        if not root:
+            continue
+        foundation = Path(root) / "Blender Foundation"
+        if not foundation.is_dir():
+            continue
+        for folder in sorted(foundation.glob("Blender*"), key=_version_key, reverse=True):
+            exe = folder / "blender.exe"
+            if exe.is_file() and str(exe) not in found:
+                found.append(str(exe))
+    on_path = shutil.which("blender")
+    if on_path and on_path not in found:
+        found.append(on_path)
+    found.extend(p for p in _UNIX_BLENDER_CANDIDATES if Path(p).is_file() and p not in found)
+    return found
+
+
 def _find_default_blender() -> str:
-    """Return first candidate blender path that exists, or the primary candidate as fallback."""
-    for p in _DEFAULT_BLENDER_CANDIDATES:
-        if Path(p).exists():
-            return p
-    return _DEFAULT_BLENDER_CANDIDATES[0]
+    """Return the newest installed Blender, or an empty string when none is found."""
+    candidates = find_blender_candidates()
+    return candidates[0] if candidates else ""
 
 
 DEFAULT_BLENDER_EXECUTABLE = _find_default_blender()

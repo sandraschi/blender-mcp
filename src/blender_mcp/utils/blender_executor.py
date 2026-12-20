@@ -17,7 +17,7 @@ import psutil
 from ..compat import *
 
 logger = logging.getLogger(__name__)
-from ..config import BLENDER_EXECUTABLE, validate_blender_executable
+from ..config import BLENDER_EXECUTABLE, find_blender_candidates, validate_blender_executable
 from ..exceptions import BlenderNotFoundError, BlenderScriptError
 
 # Type variable for the BlenderExecutor class
@@ -132,14 +132,7 @@ class BlenderExecutor:
         # Common installation paths - include the configured path in the error message
         common_paths = [
             str(self.blender_executable) if self.blender_executable else "<configured path>",
-            "C:\\Program Files\\Blender Foundation\\Blender 4.4\\blender.exe",
-            "C:\\Program Files\\Blender Foundation\\Blender 4.0\\blender.exe",
-            "C:\\Program Files\\Blender Foundation\\Blender 4.1\\blender.exe",
-            "C:\\Program Files\\Blender Foundation\\Blender 4.2\\blender.exe",
-            "C:\\Program Files\\Blender Foundation\\Blender 3.6\\blender.exe",
-            "/usr/bin/blender",
-            "/usr/local/bin/blender",
-            "/Applications/Blender.app/Contents/MacOS/Blender",
+            *find_blender_candidates(),
         ]
 
         # Check if the executable is in PATH
