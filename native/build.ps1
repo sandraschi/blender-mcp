@@ -83,7 +83,9 @@ if (Test-Path $specFile) {
         $crash = Get-Content "$Root\dist\pyi-crash.log" -Raw
         throw "Frozen binary crashed on launch (exit $($testProc.ExitCode)):`n$crash"
     }
-    $testProc.Kill(); $testProc.Dispose()
+    # onefile = bootloader + child; Kill() on the bootloader orphans the child, which then
+    # locks dist\*-backend.exe and squats the test port. Kill the whole tree.
+    & taskkill.exe /F /T /PID $testProc.Id 2>&1 | Out-Null; $testProc.Dispose()
     Remove-Item "$Root\dist\pyi-crash.log" -Force -ErrorAction SilentlyContinue
     Write-Host "  Frozen binary smoke test PASSED" -ForegroundColor Green
     Pop-Location
