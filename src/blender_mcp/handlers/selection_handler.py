@@ -43,7 +43,7 @@ class SelectableType(StrEnum):
     LATTICE_POINT = "LATTICE_POINT"
     CONTROL_POINT = "CONTROL_POINT"
     SEGMENT = "SEGMENT"
-    GPENCIL = "GPENCIL"
+    GREASEPENCIL = "GREASEPENCIL"  # GPv3 object type since 4.3 (was GPENCIL)
 
 
 @blender_operation("select_objects", log_args=True)
@@ -142,11 +142,12 @@ async def select_by_type(
         Dict containing selection status and details
     """
     select_children = kwargs.get("select_children", True)
-    kwargs.get("select_hidden", False)
+    select_hidden = kwargs.get("select_hidden", False)
 
     script = f"""
 
 def select_by_type():
+    select_hidden = {select_hidden!r}
     # Store current selection state
     prev_selection = [obj.name for obj in bpy.context.selected_objects]
 

@@ -1,4 +1,12 @@
-"""Grease Pencil operations handler for Blender MCP."""
+"""Grease Pencil operations handler for Blender MCP.
+
+Targets the Grease Pencil v3 API (object type ``GREASEPENCIL``), which
+replaced GPv2 (``GPENCIL``) in Blender 4.3 and is the only one in 5.x.
+Layers hold frames, each frame has a ``drawing`` whose ``strokes`` carry
+``points`` with ``position`` and ``radius``. GP materials are ordinary
+materials with ``grease_pencil`` data (``materials.create_gpencil_data``).
+API checked against Blender 4.4.0 and 5.3.1.
+"""
 
 import logging
 from enum import StrEnum
@@ -11,6 +19,44 @@ from ..decorators import blender_operation
 from ..utils.blender_executor import get_blender_executor
 
 _executor = get_blender_executor()
+
+# Shared in-script helpers, emitted at the top of every GP script.
+_GP_HELPERS = """
+def _gp_get(name):
+    obj = bpy.data.objects.get(name)
+    if obj is None:
+        return None, {"status": "ERROR", "error": f"Object '{name}' not found"}
+    if obj.type != 'GREASEPENCIL':
+        return None, {"status": "ERROR", "error": f"'{name}' is a {obj.type} object, not GREASEPENCIL "
+                      "(Grease Pencil tools need Blender 4.3+)"}
+    return obj, None
+
+def _gp_layer(gp_data, name, create=True):
+    layer = gp_data.layers.get(name)
+    if layer is None and create:
+        layer = gp_data.layers.new(name)
+    return layer
+
+def _gp_frame(layer, number, create=True):
+    for frame in layer.frames:
+        if frame.frame_number == number:
+            return frame
+    return layer.frames.new(number) if create else None
+
+def _gp_material(gp_data, name, stroke_rgba, fill_rgba=None):
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name)
+    if mat.grease_pencil is None:
+        bpy.data.materials.create_gpencil_data(mat)
+    mat.grease_pencil.color = tuple(stroke_rgba)
+    if fill_rgba is not None:
+        mat.grease_pencil.fill_color = tuple(fill_rgba)
+        mat.grease_pencil.show_fill = fill_rgba[3] > 0
+    if gp_data.materials.find(mat.name) < 0:
+        gp_data.materials.append(mat)
+    return mat, gp_data.materials.find(mat.name)
+"""
 
 
 class GPStrokePlacement(StrEnum):
@@ -54,37 +100,38 @@ async def create_grease_pencil(
     parent = kwargs.get("parent")
 
     script = f"""
-
 def create_gp():
-    # Check if GP object with this name already exists
-    if '{name}' in bpy.data.objects:
-        return {{"status": "ERROR", "error": f"Object '{{name}}' already exists"}}
+    if {name!r} in bpy.data.objects:
+        return {{"status": "ERROR", "error": "Object '{name}' already exists"}}
+    if "grease_pencil_add" not in dir(bpy.ops.object):
+        return {{"status": "ERROR", "error": "Grease Pencil v3 needs Blender 4.3+ (this is "
+                 + bpy.app.version_string + ")"}}
 
+    gp_obj = None
     try:
-        # Create new Grease Pencil object
-        bpy.ops.object.gpencil_add(type='EMPTY')
+        bpy.ops.object.grease_pencil_add(type='EMPTY')
         gp_obj = bpy.context.active_object
-        gp_obj.name = '{name}'
+        gp_obj.name = {name!r}
 
-        # Set location based on placement
-        if {location}:
-            gp_obj.location = {location}
-        else:
-            if '{placement}' == 'CURSOR':
-                gp_obj.location = bpy.context.scene.cursor.location
-            # For other placements, we'll add a default layer and frame
+        location = {location!r}
+        if location:
+            gp_obj.location = location
+        elif {str(placement)!r} == 'CURSOR':
+            gp_obj.location = bpy.context.scene.cursor.location
 
-        # Add a default layer and frame
-        if not gp_obj.data.layers:
-            layer = gp_obj.data.layers.new("GP_Layer")
+        # Default layer with a drawing on frame 1 (the EMPTY preset already
+        # makes one called "Layer": rename it rather than add a second)
+        layers = gp_obj.data.layers
+        layer = layers[0] if len(layers) else layers.new("GP_Layer")
+        layer.name = "GP_Layer"
+        if not len(layer.frames):
             layer.frames.new(1)
 
-        # Set as active object
         bpy.context.view_layer.objects.active = gp_obj
 
-        # Parent if specified
-        if '{parent}':
-            parent_obj = bpy.data.objects.get('{parent}')
+        parent = {parent!r}
+        if parent:
+            parent_obj = bpy.data.objects.get(parent)
             if parent_obj:
                 gp_obj.parent = parent_obj
 
@@ -95,8 +142,7 @@ def create_gp():
             "location": tuple(gp_obj.location)
         }}
     except Exception as e:
-        # Clean up if something went wrong
-        if 'gp_obj' in locals() and gp_obj.name in bpy.data.objects:
+        if gp_obj is not None and gp_obj.name in bpy.data.objects:
             bpy.data.objects.remove(gp_obj)
         return {{"status": "ERROR", "error": str(e)}}
 
@@ -126,14 +172,16 @@ async def draw_grease_pencil_stroke(
 
     Args:
         gp_object: Name of the Grease Pencil object
-        stroke_type: Type of stroke to draw
-        points: List of points for the stroke (for LINE or CURVE types)
+        stroke_type: Type of stroke to draw (LINE, BOX, CIRCLE)
+        points: List of points for the stroke (for LINE type)
         **kwargs: Additional parameters
-            - layer_name: Layer to draw on (default: active layer or 'GP_Layer')
+            - layer_name: Layer to draw on (default: 'GP_Layer')
             - frame_number: Frame number to draw on (default: 1)
             - color: Stroke color as [r, g, b, a] (0-1 range)
-            - thickness: Stroke thickness (default: 1.0)
-            - cyclic: Whether to close the stroke (default: False)
+            - thickness: Stroke thickness; 1.0 = 0.01 m point radius (default: 1.0)
+            - cyclic: Whether to close the stroke (default: False; BOX and CIRCLE are always closed)
+            - width, height: BOX size (default 2.0)
+            - radius, segments: CIRCLE size and resolution (default 1.0, 32)
 
     Returns:
         Dict containing drawing status and details
@@ -142,118 +190,63 @@ async def draw_grease_pencil_stroke(
         points = []
 
     layer_name = kwargs.get("layer_name", "GP_Layer")
-    frame_number = kwargs.get("frame_number", 1)
-    color = kwargs.get("color", [0.0, 0.0, 0.0, 1.0])
-    thickness = kwargs.get("thickness", 1.0)
-    cyclic = kwargs.get("cyclic", False)
+    frame_number = int(kwargs.get("frame_number", 1))
+    color = list(kwargs.get("color", [0.0, 0.0, 0.0, 1.0]))
+    thickness = float(kwargs.get("thickness", 1.0))
+    cyclic = bool(kwargs.get("cyclic", False))
+    width = float(kwargs.get("width", 2.0))
+    height = float(kwargs.get("height", 2.0))
+    radius = float(kwargs.get("radius", 1.0))
+    segments = int(kwargs.get("segments", 32))
+    stroke_type = str(stroke_type)
 
     script = f"""
 import math
-
+{_GP_HELPERS}
 def draw_stroke():
-    # Get the Grease Pencil object
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "Grease Pencil object not found"}}
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
 
-    # Get or create layer
-    gp_data = gp_obj.data
-    layer = gp_data.layers.get('{layer_name}')
-    if not layer:
-        layer = gp_data.layers.new('{layer_name}')
-
-    # Get or create frame
-    frame = layer.frames.get({frame_number})
-    if not frame:
-        frame = layer.frames.new({frame_number})
-
-    # Create stroke
-    stroke = frame.strokes.new()
-    stroke.line_width = {thickness}
-    stroke.use_cyclic = {str(cyclic).lower()}
-
-    # Set stroke points based on type
-    if '{stroke_type}' == 'LINE':
-        points = {points}
-        if len(points) < 2:
+    stroke_type = {stroke_type!r}
+    cyclic = {cyclic!r}
+    if stroke_type == 'LINE':
+        pts = [tuple(p) for p in {[list(p) for p in points]!r}]
+        if len(pts) < 2:
             return {{"status": "ERROR", "error": "At least 2 points required for LINE stroke"}}
-
-        stroke.points.add(count=len(points))
-        for i, point in enumerate(points):
-            stroke.points[i].co = point
-            stroke.points[i].pressure = 1.0
-
-    elif '{stroke_type}' == 'BOX':
-        # Draw a rectangle
-        width = {kwargs.get("width", 2.0)}
-        height = {kwargs.get("height", 2.0)}
-
-        points = [
-            (-width/2, -height/2, 0),
-            (width/2, -height/2, 0),
-            (width/2, height/2, 0),
-            (-width/2, height/2, 0)
-        ]
-
-        stroke.points.add(count=4)
-        for i, point in enumerate(points):
-            stroke.points[i].co = point
-            stroke.points[i].pressure = 1.0
-
-    elif '{stroke_type}' == 'CIRCLE':
-        # Draw a circle
-        radius = {kwargs.get("radius", 1.0)}
-        segments = {kwargs.get("segments", 32)}
-
-        stroke.points.add(count=segments)
-        for i in range(segments):
-            angle = (i / segments) * 2 * math.pi
-            x = math.cos(angle) * radius
-            y = math.sin(angle) * radius
-            stroke.points[i].co = (x, y, 0)
-            stroke.points[i].pressure = 1.0
-
-    # Set stroke color
-    mat = None
-    color = {color}
-
-    # Check if material with this color exists
-    mat_name = f"GP_Mat_{{int(color[0]*255)}}_{{int(color[1]*255)}}_{{int(color[2]*255)}}"
-    if mat_name in bpy.data.materials:
-        mat = bpy.data.materials[mat_name]
+    elif stroke_type == 'BOX':
+        w, h = {width!r}, {height!r}
+        pts = [(-w/2, -h/2, 0), (w/2, -h/2, 0), (w/2, h/2, 0), (-w/2, h/2, 0)]
+        cyclic = True
+    elif stroke_type == 'CIRCLE':
+        r, n = {radius!r}, max(3, {segments!r})
+        pts = [(math.cos(i / n * 2 * math.pi) * r, math.sin(i / n * 2 * math.pi) * r, 0) for i in range(n)]
+        cyclic = True
     else:
-        # Create new material
-        mat = bpy.data.materials.new(mat_name)
-        mat.diffuse_color = color
+        return {{"status": "ERROR", "error": f"Unsupported stroke_type: {{stroke_type}} (LINE, BOX, CIRCLE)"}}
 
-        # Enable use nodes for Eevee/Cycles
-        mat.use_nodes = True
-        nodes = mat.node_tree.nodes
+    gp_data = gp_obj.data
+    layer = _gp_layer(gp_data, {layer_name!r})
+    frame = _gp_frame(layer, {frame_number})
+    drawing = frame.drawing
 
-        # Clear default nodes
-        for node in nodes:
-            nodes.remove(node)
+    drawing.add_strokes([len(pts)])
+    stroke = drawing.strokes[len(drawing.strokes) - 1]
+    stroke.cyclic = cyclic
+    point_radius = 0.01 * {thickness!r}
+    for i, co in enumerate(pts):
+        stroke.points[i].position = co
+        stroke.points[i].radius = point_radius
 
-        # Create shader nodes
-        output = nodes.new('ShaderNodeOutputMaterial')
-        shader = nodes.new('ShaderNodeEmission')
-        shader.inputs[0].default_value = (*color[:3], 1.0)  # RGBA
-
-        # Link nodes
-        mat.node_tree.links.new(shader.outputs[0], output.inputs[0])
-
-    # Assign material to stroke
-    if mat.name not in gp_data.materials:
-        gp_data.materials.append(mat)
-
-    mat_idx = gp_data.materials.find(mat.name)
-    if mat_idx >= 0:
-        stroke.material_index = mat_idx
+    color = {color!r}
+    mat_name = f"GP_Mat_{{int(color[0]*255)}}_{{int(color[1]*255)}}_{{int(color[2]*255)}}"
+    mat, mat_idx = _gp_material(gp_data, mat_name, color)
+    stroke.material_index = mat_idx
 
     return {{
         "status": "SUCCESS",
         "object": gp_obj.name,
-        "layer": layer.info,
+        "layer": layer.name,
         "frame": frame.frame_number,
         "stroke_points": len(stroke.points),
         "material": mat.name
@@ -281,50 +274,25 @@ async def set_gp_material(
     stroke_color: list[float] | None = None,
     fill_color: list[float] | None = None,
 ) -> dict[str, Any]:
-    """Create and assign a Grease Pencil material with stroke/fill color."""
+    """Create and assign a Grease Pencil material with stroke/fill color.
+
+    A fill alpha above 0 turns the material's fill on.
+    """
     if stroke_color is None:
         stroke_color = [0.0, 0.0, 0.0, 1.0]
     if fill_color is None:
         fill_color = [0.0, 0.0, 0.0, 0.0]
 
     script = f"""
+{_GP_HELPERS}
 def set_gp_mat():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
-
-    gp_data = gp_obj.data
-    mat_name = '{material_name}'
-
-    if mat_name in bpy.data.materials:
-        mat = bpy.data.materials[mat_name]
-    else:
-        mat = bpy.data.materials.new(mat_name)
-        mat.use_nodes = True
-        nodes = mat.node_tree.nodes
-        for n in nodes:
-            nodes.remove(n)
-
-    cycles = False
-    if hasattr(bpy.context.scene, 'render') and hasattr(bpy.context.scene.render, 'engine'):
-        cycles = bpy.context.scene.render.engine == 'CYCLES'
-
-    if cycles:
-        output = nodes.new('ShaderNodeOutputMaterial')
-        shader = nodes.new('ShaderNodeBsdfPrincipled')
-        shader.inputs['Base Color'].default_value = ({stroke_color[0]:.4f}, {stroke_color[1]:.4f}, {stroke_color[2]:.4f}, 1.0)
-        shader.inputs['Alpha'].default_value = {stroke_color[3]:.4f}
-        mat.node_tree.links.new(shader.outputs['BSDF'], output.inputs['Surface'])
-    else:
-        output = nodes.new('ShaderNodeOutputMaterial')
-        shader = nodes.new('ShaderNodeEmission')
-        shader.inputs[0].default_value = ({stroke_color[0]:.4f}, {stroke_color[1]:.4f}, {stroke_color[2]:.4f}, 1.0)
-        mat.node_tree.links.new(shader.outputs[0], output.inputs[0])
-
-    if mat.name not in gp_data.materials:
-        gp_data.materials.append(mat)
-
-    return {{"status": "SUCCESS", "material": mat.name, "stroke": {stroke_color}, "fill": {fill_color}}}
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
+    mat, idx = _gp_material(gp_obj.data, {material_name!r}, {list(stroke_color)!r}, {list(fill_color)!r})
+    gp_obj.active_material_index = idx
+    return {{"status": "SUCCESS", "material": mat.name, "slot": idx,
+             "stroke": {list(stroke_color)!r}, "fill": {list(fill_color)!r}}}
 
 try:
     result = set_gp_mat()
@@ -347,20 +315,17 @@ async def set_gp_layer(
     from_layer: str = "",
     to_layer: str = "",
 ) -> dict[str, Any]:
-    """Create, reorder, or toggle Grease Pencil layers."""
+    """Create a Grease Pencil layer (with a frame 1 drawing) or report an existing one."""
     script = f"""
+{_GP_HELPERS}
 def set_gp_layers():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
-
-    gp_data = gp_obj.data
-    layer = gp_data.layers.get('{layer_name}')
-    if not layer:
-        layer = gp_data.layers.new('{layer_name}')
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
+    layer = _gp_layer(gp_obj.data, {layer_name!r})
+    if not len(layer.frames):
         layer.frames.new(1)
-
-    return {{"status": "SUCCESS", "layer": layer.info, "opacity": layer.opacity, "visible": not layer.hide}}
+    return {{"status": "SUCCESS", "layer": layer.name, "opacity": layer.opacity, "visible": not layer.hide}}
 
 try:
     result = set_gp_layers()
@@ -384,26 +349,20 @@ async def animate_gp_stroke(
 ) -> dict[str, Any]:
     """Keyframe Grease Pencil object transforms on a specific frame."""
     script = f"""
+{_GP_HELPERS}
 def animate_gp():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
+    layer = _gp_layer(gp_obj.data, {layer_name!r})
+    _gp_frame(layer, {int(frame_number)})
 
-    gp_data = gp_obj.data
-    layer = gp_data.layers.get('{layer_name}')
-    if not layer:
-        layer = gp_data.layers.new('{layer_name}')
-
-    frame = layer.frames.get({frame_number})
-    if not frame:
-        frame = layer.frames.new({frame_number})
-
-    bpy.context.scene.frame_set({frame_number})
+    bpy.context.scene.frame_set({int(frame_number)})
     gp_obj.keyframe_insert(data_path="location")
     gp_obj.keyframe_insert(data_path="rotation_euler")
     gp_obj.keyframe_insert(data_path="scale")
 
-    return {{"status": "SUCCESS", "object": gp_obj.name, "layer": layer.info, "frame": {frame_number}}}
+    return {{"status": "SUCCESS", "object": gp_obj.name, "layer": layer.name, "frame": {int(frame_number)}}}
 
 try:
     result = animate_gp()
@@ -425,22 +384,24 @@ async def onion_skinning_gp(
     before_frames: int = 3,
     after_frames: int = 3,
 ) -> dict[str, Any]:
-    """Enable or disable onion skinning on a Grease Pencil object."""
+    """Set the onion skinning range of a Grease Pencil object.
+
+    Display itself is a viewport overlay toggle; this sets the data-level range.
+    """
     script = f"""
+{_GP_HELPERS}
 def onion_skin():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
-
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
     gp_data = gp_obj.data
-    gp_data.onion_skin_frames = {before_frames}
-    gp_data.onion_skin_frames_future = {after_frames}
-
+    gp_data.ghost_before_range = {int(before_frames)}
+    gp_data.ghost_after_range = {int(after_frames)}
     return {{
         "status": "SUCCESS",
-        "before_frames": {before_frames},
-        "after_frames": {after_frames},
-        "onion_skin_enabled": True
+        "before_frames": gp_data.ghost_before_range,
+        "after_frames": gp_data.ghost_after_range,
+        "onion_mode": gp_data.onion_mode
     }}
 
 try:
@@ -463,18 +424,25 @@ async def add_gp_modifier(
     modifier_type: str = "BUILD",
     settings: str = "",
 ) -> dict[str, Any]:
-    """Add a modifier to a Grease Pencil object (BUILD, NOISE, SIMPLIFY, SMOOTH)."""
-    script = f"""
-def add_gp_mod():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
+    """Add a modifier to a Grease Pencil object (BUILD, NOISE, SIMPLIFY, SMOOTH, ...).
 
-    mod = gp_obj.grease_pencil_modifiers.new(name="{modifier_type}_mod", type='{modifier_type}')
+    Short names map to the GPv3 ids (BUILD -> GREASE_PENCIL_BUILD); full ids and
+    LINEART pass through unchanged.
+    """
+    mod_type = modifier_type.upper()
+    if not mod_type.startswith("GREASE_PENCIL_") and mod_type != "LINEART":
+        mod_type = f"GREASE_PENCIL_{mod_type}"
+
+    script = f"""
+{_GP_HELPERS}
+def add_gp_mod():
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
+    mod = gp_obj.modifiers.new(name={modifier_type + "_mod"!r}, type={mod_type!r})
     if not mod:
         return {{"status": "ERROR", "error": "Failed to create modifier"}}
-
-    return {{"status": "SUCCESS", "modifier": mod.name, "type": '{modifier_type}'}}
+    return {{"status": "SUCCESS", "modifier": mod.name, "type": mod.type}}
 
 try:
     result = add_gp_mod()
@@ -497,37 +465,36 @@ async def fill_gp_region(
     frame_number: int = 1,
     fill_color: list[float] | None = None,
 ) -> dict[str, Any]:
-    """Fill enclosed stroke regions with color using Grease Pencil fill tool."""
+    """Fill the strokes of one layer frame with a colour.
+
+    Assigns a fill-enabled GP material to every stroke on that frame, so
+    closed strokes render filled.
+    """
     if fill_color is None:
         fill_color = [0.5, 0.5, 0.5, 1.0]
 
     script = f"""
+{_GP_HELPERS}
 def fill_region():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
-
-    bpy.context.view_layer.objects.active = gp_obj
-    gp_obj.select_set(True)
-
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
     gp_data = gp_obj.data
-    layer = gp_data.layers.get('{layer_name}')
-    if not layer:
+    layer = _gp_layer(gp_data, {layer_name!r}, create=False)
+    if layer is None:
         return {{"status": "ERROR", "error": "Layer not found"}}
+    frame = _gp_frame(layer, {int(frame_number)}, create=False)
+    if frame is None:
+        return {{"status": "ERROR", "error": "Frame {int(frame_number)} not found on layer"}}
 
-    mat = None
-    fill_rgba = {fill_color}
+    fill_rgba = {list(fill_color)!r}
     mat_name = f"Fill_Mat_{{int(fill_rgba[0]*255)}}_{{int(fill_rgba[1]*255)}}_{{int(fill_rgba[2]*255)}}"
-    if mat_name in bpy.data.materials:
-        mat = bpy.data.materials[mat_name]
-    else:
-        mat = bpy.data.materials.new(mat_name)
-        mat.diffuse_color = fill_rgba
+    mat, idx = _gp_material(gp_data, mat_name, fill_rgba, fill_rgba)
+    strokes = frame.drawing.strokes
+    for stroke in strokes:
+        stroke.material_index = idx
 
-    if mat.name not in gp_data.materials:
-        gp_data.materials.append(mat)
-
-    return {{"status": "SUCCESS", "material": mat.name, "color": fill_rgba}}
+    return {{"status": "SUCCESS", "material": mat.name, "color": fill_rgba, "strokes_filled": len(strokes)}}
 
 try:
     result = fill_region()
@@ -551,33 +518,34 @@ async def interpolate_gp_frames(
     frame_end: int = 10,
     num_frames: int = 5,
 ) -> dict[str, Any]:
-    """Generate interpolated in-between frames in Grease Pencil."""
+    """Report the stroke counts of two Grease Pencil keyframes.
+
+    Not implemented: generating in-between frames needs the interactive
+    interpolate operator; this only validates the two frames exist.
+    """
     script = f"""
+{_GP_HELPERS}
 def interpolate_gp():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
-
-    gp_data = gp_obj.data
-    layer = gp_data.layers.get('{layer_name}')
-    if not layer:
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
+    layer = _gp_layer(gp_obj.data, {layer_name!r}, create=False)
+    if layer is None:
         return {{"status": "ERROR", "error": "Layer not found"}}
-
-    frame_a = layer.frames.get({frame_start})
-    frame_b = layer.frames.get({frame_end})
+    frame_a = _gp_frame(layer, {int(frame_start)}, create=False)
+    frame_b = _gp_frame(layer, {int(frame_end)}, create=False)
     if not frame_a or not frame_b:
         return {{"status": "ERROR", "error": "Start or end frame not found"}}
 
-    bpy.context.view_layer.objects.active = gp_obj
-    bpy.context.scene.frame_set({frame_start})
-
     return {{
         "status": "SUCCESS",
-        "layer": layer.info,
-        "frame_start": {frame_start},
-        "frame_end": {frame_end},
-        "strokes_start": len(frame_a.strokes) if frame_a else 0,
-        "strokes_end": len(frame_b.strokes) if frame_b else 0
+        "interpolated": False,
+        "note": "in-between generation is not implemented",
+        "layer": layer.name,
+        "frame_start": {int(frame_start)},
+        "frame_end": {int(frame_end)},
+        "strokes_start": len(frame_a.drawing.strokes),
+        "strokes_end": len(frame_b.drawing.strokes)
     }}
 
 try:
@@ -600,30 +568,30 @@ async def delete_gp_strokes(
     layer_name: str = "GP_Layer",
     selection_type: str = "ALL",
 ) -> dict[str, Any]:
-    """Delete strokes from a Grease Pencil frame."""
+    """Delete strokes from every frame of a Grease Pencil layer (ALL or VISIBLE)."""
     script = f"""
+{_GP_HELPERS}
 def delete_gp_strokes_fn():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
-
-    gp_data = gp_obj.data
-    layer = gp_data.layers.get('{layer_name}')
-    if not layer:
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
+    layer = _gp_layer(gp_obj.data, {layer_name!r}, create=False)
+    if layer is None:
         return {{"status": "ERROR", "error": "Layer not found"}}
 
     count = 0
     for frame in layer.frames:
-        if '{selection_type}' == 'ALL':
-            count += len(frame.strokes)
-            frame.strokes.clear()
-        elif '{selection_type}' == 'VISIBLE':
-            for stroke in list(frame.strokes):
-                if not stroke.hide:
-                    frame.strokes.remove(stroke)
-                    count += 1
+        drawing = frame.drawing
+        if {selection_type!r} == 'ALL':
+            idx = list(range(len(drawing.strokes)))
+        else:
+            # hide_stroke exists from 5.0; earlier GPv3 strokes are never hidden
+            idx = [i for i, s in enumerate(drawing.strokes) if not getattr(s, 'hide_stroke', False)]
+        if idx:
+            drawing.remove_strokes(indices=idx)
+            count += len(idx)
 
-    return {{"status": "SUCCESS", "deleted": count, "layer": layer.info}}
+    return {{"status": "SUCCESS", "deleted": count, "layer": layer.name}}
 
 try:
     result = delete_gp_strokes_fn()
@@ -643,24 +611,21 @@ except Exception as e:
 async def list_gp_layers(gp_object: str) -> dict[str, Any]:
     """List all layers and frame info on a Grease Pencil object."""
     script = f"""
+{_GP_HELPERS}
 def list_layers():
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "GP object not found"}}
-
-    gp_data = gp_obj.data
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
     layers_info = []
-    for layer in gp_data.layers:
-        frames = [f.frame_number for f in layer.frames]
+    for layer in gp_obj.data.layers:
         layers_info.append({{
-            "name": layer.info,
+            "name": layer.name,
             "opacity": layer.opacity,
             "visible": not layer.hide,
             "locked": layer.lock,
-            "frames": sorted(frames),
-            "stroke_count": sum(len(f.strokes) for f in layer.frames)
+            "frames": sorted(f.frame_number for f in layer.frames),
+            "stroke_count": sum(len(f.drawing.strokes) for f in layer.frames)
         }})
-
     return {{"status": "SUCCESS", "layers": layers_info, "total_layers": len(layers_info)}}
 
 try:
@@ -679,77 +644,54 @@ except Exception as e:
 
 @blender_operation("convert_grease_pencil", log_args=True)
 async def convert_grease_pencil(gp_object: str, target_type: str = "MESH", **kwargs: Any) -> dict[str, Any]:
-    """Convert Grease Pencil object to another type.
+    """Convert a Grease Pencil object to another type.
 
     Args:
         gp_object: Name of the Grease Pencil object to convert
-        target_type: Target type ('MESH', 'CURVE', 'GP_STROKES')
+        target_type: 'MESH' or 'CURVES' (hair-curves object). The result type is
+            checked: a conversion Blender silently skips is reported as an error.
         **kwargs: Additional parameters
             - keep_original: Keep the original object (default: False)
-            - thickness: Thickness for converted geometry (default: 0.1)
+            - thickness: Mesh thickness for MESH conversion (default: 0.1)
 
     Returns:
         Dict containing conversion status and details
     """
-    keep_original = kwargs.get("keep_original", False)
-    thickness = kwargs.get("thickness", 0.1)
+    keep_original = bool(kwargs.get("keep_original", False))
+    thickness = float(kwargs.get("thickness", 0.1))
+    target = target_type.upper()
 
     script = f"""
-
+{_GP_HELPERS}
 def convert_gp():
-    # Get the Grease Pencil object
-    gp_obj = bpy.data.objects.get('{gp_object}')
-    if not gp_obj or gp_obj.type != 'GPENCIL':
-        return {{"status": "ERROR", "error": "Grease Pencil object not found"}}
+    gp_obj, err = _gp_get({gp_object!r})
+    if err:
+        return err
+    if {target!r} not in ('MESH', 'CURVES'):
+        return {{"status": "ERROR", "error": "Unsupported target type: {target} (MESH, CURVES)"}}
 
-    try:
-        # Select the object and make it active
-        bpy.ops.object.select_all(action='DESELECT')
-        bpy.context.view_layer.objects.active = gp_obj
-        gp_obj.select_set(True)
+    original_name = gp_obj.name
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = gp_obj
+    gp_obj.select_set(True)
 
-        # Store original object name
-        original_name = gp_obj.name
+    kw = {{"target": {target!r}, "keep_original": {keep_original!r}}}
+    if {target!r} == 'MESH':
+        kw["thickness"] = max(1, int(round({thickness!r} * 100)))
+    bpy.ops.object.convert(**kw)
 
-        # Convert based on target type
-        if '{target_type}' == 'MESH':
-            bpy.ops.gpencil.convert(type='PATH', timing_mode='NONE', use_timing_data=False)
-            bpy.ops.object.convert(target='MESH')
-        elif '{target_type}' == 'CURVE':
-            bpy.ops.gpencil.convert(type='CURVE', timing_mode='NONE', use_timing_data=False)
-        elif '{target_type}' == 'GP_STROKES':
-            # Convert to new Grease Pencil with evaluated strokes
-            bpy.ops.gpencil.convert(type='CURVE', timing_mode='NONE', use_timing_data=False)
-            curve_obj = bpy.context.active_object
-            bpy.ops.object.convert(target='GPENCIL')
+    converted = bpy.context.active_object
+    if converted is None or converted.type != {target!r}:
+        got = converted.type if converted else None
+        return {{"status": "ERROR", "error": f"Blender did not convert GREASEPENCIL to {target} (got {{got}})"}}
+    converted.name = f"{{original_name}}_{target.lower()}"
 
-            # Set thickness for the new GP object
-            new_gp = bpy.context.active_object
-            if hasattr(new_gp.data, 'layers') and new_gp.data.layers:
-                for layer in new_gp.data.layers:
-                    layer.line_change = {thickness}
-        else:
-            return {{"status": "ERROR", "error": f"Unsupported target type: {{target_type}}"}}
-
-        # Get the converted object
-        converted_obj = bpy.context.active_object
-
-        # Rename the converted object
-        if converted_obj and converted_obj != gp_obj:
-            converted_obj.name = f"{{original_name}}_{{target_type.lower()}}"
-
-        # Remove original if not keeping it
-        if not {str(keep_original).lower()} and converted_obj != gp_obj:
-            bpy.data.objects.remove(gp_obj)
-
-        return {{
-            "status": "SUCCESS",
-            "original_object": original_name if {str(keep_original).lower()} else None,
-            "converted_object": converted_obj.name if converted_obj else None,
-            "target_type": '{target_type}'
-        }}
-    except Exception as e:
-        return {{"status": "ERROR", "error": str(e)}}
+    return {{
+        "status": "SUCCESS",
+        "original_object": original_name if {keep_original!r} else None,
+        "converted_object": converted.name,
+        "target_type": converted.type
+    }}
 
 try:
     result = convert_gp()

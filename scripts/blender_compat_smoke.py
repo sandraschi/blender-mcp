@@ -107,11 +107,14 @@ _s2 = _col.new_effect(name="ColorB", type="COLOR", channel=2, frame_start=10, **
 
 GP_OBJECT = """
 import bpy
-if hasattr(bpy.ops.object, "grease_pencil_add"):
-    bpy.ops.object.grease_pencil_add(type="EMPTY")
-else:
-    bpy.ops.object.gpencil_add(type="EMPTY")
-bpy.context.active_object.name = "GP"
+bpy.ops.object.grease_pencil_add(type="EMPTY")
+_gp = bpy.context.active_object
+_gp.name = "GP"
+_dr = _gp.data.layers.new("GP_Layer").frames.new(1).drawing
+_dr.add_strokes([4])
+for _i, _co in enumerate([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]):
+    _dr.strokes[0].points[_i].position = _co
+_dr.strokes[0].cyclic = True
 """
 
 
@@ -294,7 +297,56 @@ CASES: list[Case] = [
         {"gp_object": "GP", "points": [[0, 0, 0], [1, 0, 0], [1, 1, 0]]},
         GP_OBJECT,
     ),
+    *[
+        Case(
+            "grease_pencil",
+            "grease_pencil_handler",
+            "draw_grease_pencil_stroke",
+            {"gp_object": "GP", "stroke_type": t},
+            GP_OBJECT,
+        )
+        for t in ("BOX", "CIRCLE")
+    ],
     Case("grease_pencil", "grease_pencil_handler", "list_gp_layers", {"gp_object": "GP"}, GP_OBJECT),
+    Case(
+        "grease_pencil",
+        "grease_pencil_handler",
+        "set_gp_material",
+        {"gp_object": "GP", "fill_color": [1, 0, 0, 1]},
+        GP_OBJECT,
+    ),
+    Case("grease_pencil", "grease_pencil_handler", "set_gp_layer", {"gp_object": "GP", "layer_name": "Ink"}, GP_OBJECT),
+    Case(
+        "grease_pencil", "grease_pencil_handler", "animate_gp_stroke", {"gp_object": "GP", "frame_number": 5}, GP_OBJECT
+    ),
+    Case("grease_pencil", "grease_pencil_handler", "onion_skinning_gp", {"gp_object": "GP"}, GP_OBJECT),
+    Case(
+        "grease_pencil",
+        "grease_pencil_handler",
+        "add_gp_modifier",
+        {"gp_object": "GP", "modifier_type": "BUILD"},
+        GP_OBJECT,
+    ),
+    Case("grease_pencil", "grease_pencil_handler", "fill_gp_region", {"gp_object": "GP"}, GP_OBJECT),
+    Case(
+        "grease_pencil",
+        "grease_pencil_handler",
+        "interpolate_gp_frames",
+        {"gp_object": "GP", "frame_end": 1},
+        GP_OBJECT,
+    ),
+    Case("grease_pencil", "grease_pencil_handler", "delete_gp_strokes", {"gp_object": "GP"}, GP_OBJECT),
+    *[
+        Case(
+            "grease_pencil",
+            "grease_pencil_handler",
+            "convert_grease_pencil",
+            {"gp_object": "GP", "target_type": t},
+            GP_OBJECT,
+        )
+        for t in ("MESH", "CURVES")
+    ],
+    Case("grease_pencil", "selection_handler", "select_by_type", {"type": "GREASEPENCIL"}, GP_OBJECT),
 ]
 
 
