@@ -4,8 +4,12 @@ Furniture and complex object creation tools for Blender MCP.
 Provides tools for creating complex objects like furniture, buildings, and structures.
 """
 
+import logging
+
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
+
+logger = logging.getLogger(__name__)
 
 _READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 _MUTATING = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}
@@ -21,7 +25,7 @@ def _register_furniture_tools():
         operation: str = "create_chair",
         name: str = "Furniture",
         style: str = "modern",
-        dimensions: tuple[float, float, float] = (1, 1, 1),
+        dimensions: list[float] | None = None,
         location: tuple[float, float, float] = (0, 0, 0),
         material: str = "wood",
         chair_type: str = "dining",
@@ -41,43 +45,42 @@ def _register_furniture_tools():
         has_windows: bool = True,
         window_count: int = 2,
         has_door: bool = True,
-    ) -> str:
+    ) -> dict[str, Any]:
         """
         Create furniture and complex objects in Blender.
 
         Supports multiple operations through the operation parameter:
-        - create_chair: Create chairs (dining, office, armchair, etc.)
-        - create_table: Create tables (dining, coffee, desk, etc.)
-        - create_bed: Create beds (single, double, bunk, etc.)
-        - create_sofa: Create sofas and couches
-        - create_cabinet: Create cabinets and storage
-        - create_shelf: Create bookshelves and shelving
-        - create_desk: Create desks and workstations
-        - create_stool: Create stools and bar stools
-        - create_room: Create room with walls, floor, ceiling, windows, doors
+        - create_chair: chair_type dining, armchair, office
+        - create_table: table_type dining, coffee, side, console
+        - create_bed: bed_type single, double, queen, king, bunk
+        - create_sofa: sofa_type loveseat, three_seater, sectional
+        - create_cabinet: cabinet_type kitchen, wardrobe, bathroom, storage
+        - create_shelf: shelf_type bookshelf, wall, cube
+        - create_desk: desk_type office, writing, standing, corner
+        - create_stool: stool_type bar, counter, step
+        - create_room: floor, walls with door and windows, ceiling (own collection)
 
         Args:
             operation: Furniture creation operation
-            name: Name for the furniture object
-            style: Style (modern, classic, rustic, industrial, etc.)
-            dimensions: Base dimensions (width, depth, height)
-            location: Position coordinates
-            material: Material type (wood, metal, fabric, etc.)
-            color: Primary color
-            complexity: Detail level (simple, normal, detailed)
+            name: Object name (an existing object with this name is replaced)
+            style: modern, contemporary, minimalist, scandinavian, mid_century, classic,
+                traditional, vintage, bohemian, coastal, rustic, farmhouse, industrial
+                (black metal legs), luxury (gold legs)
+            dimensions: [width, depth, height] in metres; omit for the type's real-world default
+            location: Floor-centre position [x, y, z]
+            material: wood, oak, walnut, pine, metal, black_metal, gold, fabric, linen,
+                leather, glass, plastic, stone, tile, paint
 
         Returns:
-            Success message with creation details
-
-        ## Return Format
-        Standard dict with keys: success, message, data
+            Dict: status, object, kind, type, dimensions (requested), measured (real
+            bounding box from Blender), parts, vertices, faces, materials. Rooms return
+            collection, objects, interior, door, windows. Errors: status "error", error.
 
         ## Examples
         ```python
         await call_tool("blender_furniture", {"operation": "create_chair", "name": "DiningChair"})
         ```
         """
-        from loguru import logger
 
         from blender_mcp.handlers.furniture_handler import (
             create_bed,
@@ -91,15 +94,11 @@ def _register_furniture_tools():
             create_table,
         )
 
-        logger.info(f"🪑 blender_furniture called with operation='{operation}', name='{name}'")
+        logger.info(f"blender_furniture called with operation='{operation}', name='{name}'")
 
         try:
             # Convert tuple parameters to proper formats
-            dimensions_tuple = (
-                tuple(float(x) for x in dimensions)
-                if hasattr(dimensions, "__iter__") and not isinstance(dimensions, str)
-                else dimensions
-            )
+            dimensions_tuple = tuple(float(x) for x in (dimensions or ()))
             location_tuple = (
                 tuple(float(x) for x in location)
                 if hasattr(location, "__iter__") and not isinstance(location, str)
@@ -107,10 +106,13 @@ def _register_furniture_tools():
             )
 
             # Validate 3-element vectors
-            if len(dimensions_tuple) != 3:
-                return f"Error: dimensions must be a 3-element array/tuple, got {len(dimensions_tuple)} elements"
+            if len(dimensions_tuple) not in (0, 3):
+                return {
+                    "status": "error",
+                    "error": f"dimensions must be empty or 3 numbers, got {len(dimensions_tuple)}",
+                }
             if len(location_tuple) != 3:
-                return f"Error: location must be a 3-element array/tuple, got {len(location_tuple)} elements"
+                return {"status": "error", "error": f"location must be 3 numbers, got {len(location_tuple)}"}
 
             if operation == "create_chair":
                 return await create_chair(
@@ -208,11 +210,11 @@ def _register_furniture_tools():
                 )
 
             else:
-                return f"Unknown furniture operation: {operation}"
+                return {"status": "error", "error": f"Unknown furniture operation: {operation}"}
 
         except Exception as e:
-            logger.error(f"❌ Error in furniture operation '{operation}': {e!s}")
-            return f"Error in furniture operation '{operation}': {e!s}"
+            logger.error(f"Error in furniture operation '{operation}': {e!s}")
+            return {"status": "error", "error": f"Error in furniture operation {operation!r}: {e!s}"}
 
 
 _register_furniture_tools()

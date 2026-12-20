@@ -518,13 +518,39 @@ async def interpolate_gp_frames(
     frame_end: int = 10,
     num_frames: int = 5,
 ) -> dict[str, Any]:
-    """Report the stroke counts of two Grease Pencil keyframes.
+    """Generate in-between frames between two Grease Pencil keyframes.
 
-    Not implemented: generating in-between frames needs the interactive
-    interpolate operator; this only validates the two frames exist.
+    Works on the data, not the interactive interpolate operator (which needs a
+    viewport): stroke k of the start frame is paired with stroke k of the end
+    frame, both are resampled to the larger point count, and point position,
+    radius and opacity are interpolated linearly. Unpaired strokes are left out
+    of the in-betweens and counted in ``unpaired_strokes``. Frames that already
+    exist between the keys are kept and reported in ``skipped_existing``.
+
+    Args:
+        gp_object: Grease Pencil object name
+        layer_name: Layer holding both keyframes
+        frame_start: First keyframe (must exist)
+        frame_end: Last keyframe (must exist, > frame_start)
+        num_frames: In-betweens to create, at most frame_end - frame_start - 1
     """
     script = f"""
 {_GP_HELPERS}
+def _resample(points, n):
+    # Index-proportional linear resampling of (position, radius, opacity)
+    src = [(tuple(p.position), p.radius, p.opacity) for p in points]
+    if len(src) == n:
+        return src
+    out = []
+    for i in range(n):
+        u = i * (len(src) - 1) / (n - 1) if n > 1 else 0.0
+        j = min(int(u), len(src) - 2) if len(src) > 1 else 0
+        f = u - j if len(src) > 1 else 0.0
+        a, b = src[j], src[min(j + 1, len(src) - 1)]
+        out.append((tuple(a[0][k] + (b[0][k] - a[0][k]) * f for k in range(3)),
+                    a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f))
+    return out
+
 def interpolate_gp():
     gp_obj, err = _gp_get({gp_object!r})
     if err:
@@ -532,20 +558,56 @@ def interpolate_gp():
     layer = _gp_layer(gp_obj.data, {layer_name!r}, create=False)
     if layer is None:
         return {{"status": "ERROR", "error": "Layer not found"}}
-    frame_a = _gp_frame(layer, {int(frame_start)}, create=False)
-    frame_b = _gp_frame(layer, {int(frame_end)}, create=False)
+    start, end, count = {int(frame_start)}, {int(frame_end)}, {int(num_frames)}
+    if end - start < 2:
+        return {{"status": "ERROR", "error": "frame_end must be at least frame_start + 2"}}
+    frame_a = _gp_frame(layer, start, create=False)
+    frame_b = _gp_frame(layer, end, create=False)
     if not frame_a or not frame_b:
         return {{"status": "ERROR", "error": "Start or end frame not found"}}
 
+    count = max(1, min(count, end - start - 1))
+    targets = sorted({{round(start + (end - start) * i / (count + 1)) for i in range(1, count + 1)}})
+    strokes_a, strokes_b = frame_a.drawing.strokes, frame_b.drawing.strokes
+    n_a, n_b = len(strokes_a), len(strokes_b)
+    pairs = min(n_a, n_b)
+    # Read the keyframe data before adding frames: new frames can reallocate drawings
+    keys = []
+    for k in range(pairs):
+        sa, sb = strokes_a[k], strokes_b[k]
+        n = max(len(sa.points), len(sb.points), 2)
+        keys.append((_resample(sa.points, n), _resample(sb.points, n), sa.cyclic, sa.material_index))
+
+    created, skipped = [], []
+    for fn in targets:
+        if _gp_frame(layer, fn, create=False) is not None:
+            skipped.append(fn)
+            continue
+        t = (fn - start) / (end - start)
+        drawing = layer.frames.new(fn).drawing
+        if keys:
+            drawing.add_strokes([len(a) for a, _b, _c, _m in keys])
+        for k, (a, b, cyclic, mat_idx) in enumerate(keys):
+            stroke = drawing.strokes[k]
+            stroke.cyclic = cyclic
+            stroke.material_index = mat_idx
+            for i, (pa, pb) in enumerate(zip(a, b)):
+                pt = stroke.points[i]
+                pt.position = tuple(pa[0][c] + (pb[0][c] - pa[0][c]) * t for c in range(3))
+                pt.radius = pa[1] + (pb[1] - pa[1]) * t
+                pt.opacity = pa[2] + (pb[2] - pa[2]) * t
+        created.append(fn)
+
     return {{
         "status": "SUCCESS",
-        "interpolated": False,
-        "note": "in-between generation is not implemented",
+        "interpolated": bool(created),
         "layer": layer.name,
-        "frame_start": {int(frame_start)},
-        "frame_end": {int(frame_end)},
-        "strokes_start": len(frame_a.drawing.strokes),
-        "strokes_end": len(frame_b.drawing.strokes)
+        "frame_start": start,
+        "frame_end": end,
+        "frames_created": created,
+        "skipped_existing": skipped,
+        "strokes_interpolated": pairs,
+        "unpaired_strokes": abs(n_a - n_b)
     }}
 
 try:

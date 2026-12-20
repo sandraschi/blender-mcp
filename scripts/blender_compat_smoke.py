@@ -117,6 +117,19 @@ for _i, _co in enumerate([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]):
 _dr.strokes[0].cyclic = True
 """
 
+# Frame 1: one 4-point square. Frame 10: a 6-point hexagon plus an unpaired stroke.
+GP_TWO_KEYS = (
+    GP_OBJECT
+    + """
+import math
+_dr10 = _gp.data.layers["GP_Layer"].frames.new(10).drawing
+_dr10.add_strokes([6, 3])
+for _i in range(6):
+    _a = _i * math.pi / 3
+    _dr10.strokes[0].points[_i].position = (2 + math.cos(_a), math.sin(_a), 0)
+"""
+)
+
 
 @dataclass
 class Case:
@@ -127,6 +140,8 @@ class Case:
     setup: str = ""
     # On Blender 5.x the case passes only if the call fails with this text
     expect_error_on_5x: str = ""
+    # On any version the case passes only if the call fails with this text
+    expect_error: str = ""
 
 
 CASES: list[Case] = [
@@ -271,8 +286,31 @@ CASES: list[Case] = [
             "create_stone_material",
         )
     ],
-    # Not covered: furniture_handler / furniture_creation_handler run bpy
-    # in-process against a MockBpy stub and never reach a real Blender.
+    # furniture: every type of every kind, plus styles and a room
+    *[
+        Case("furniture", "furniture_handler", f"create_{kind}", {f"{kind}_type": sub, "name": f"{kind}_{sub}"})
+        for kind, subs in {
+            "table": ("dining", "coffee", "side", "console"),
+            "chair": ("dining", "armchair", "office"),
+            "stool": ("bar", "counter", "step"),
+            "sofa": ("loveseat", "three_seater", "sectional"),
+            "bed": ("single", "double", "queen", "king", "bunk"),
+            "cabinet": ("kitchen", "wardrobe", "bathroom", "storage"),
+            "desk": ("office", "writing", "standing", "corner"),
+            "shelf": ("bookshelf", "wall", "cube"),
+        }.items()
+        for sub in subs
+    ],
+    Case("furniture", "furniture_handler", "create_table", {"style": "industrial", "dimensions": (2.0, 1.0, 0.75)}),
+    Case("furniture", "furniture_handler", "create_chair", {"style": "luxury", "material": "walnut"}),
+    Case("furniture", "furniture_handler", "create_room", {"room_type": "kitchen", "window_count": 3}),
+    Case(
+        "furniture",
+        "furniture_handler",
+        "create_table",
+        {"table_type": "banquet"},
+        expect_error="Unknown table type 'banquet'",
+    ),
     # io (legacy import_scene.obj / *_mesh.stl|ply removed in 4.x, COLLADA in 5.0)
     Case(
         "io",
@@ -344,8 +382,8 @@ CASES: list[Case] = [
         "grease_pencil",
         "grease_pencil_handler",
         "interpolate_gp_frames",
-        {"gp_object": "GP", "frame_end": 1},
-        GP_OBJECT,
+        {"gp_object": "GP", "frame_start": 1, "frame_end": 10, "num_frames": 4},
+        GP_TWO_KEYS,
     ),
     Case("grease_pencil", "grease_pencil_handler", "delete_gp_strokes", {"gp_object": "GP"}, GP_OBJECT),
     *[
@@ -416,9 +454,10 @@ async def _run(cases: list[Case]) -> int:
         dt = time.perf_counter() - t0
         exec_failed = [e for e in executions if not e["ok"]]
         ok = not ret_err and not exec_failed and executions
-        if case.expect_error_on_5x:
+        expected = case.expect_error_on_5x or case.expect_error
+        if expected:
             # Passes only when the call fails AND says why, clearly
-            ok = bool(ret_err) and case.expect_error_on_5x in ret_err
+            ok = bool(ret_err) and expected in ret_err
             ret_err = ret_err or "expected a clear error, call succeeded"
         label = f"{case.group}.{case.func}({', '.join(f'{k}={v!r}' for k, v in case.kwargs.items())})"
         if ok:

@@ -179,6 +179,7 @@ ignore = ["S101", "B008", "E501", "S101", "B008", "E501", "E402", "B904", "S101"
 [tool.ruff.lint.per-file-ignores]
 "run_server.py" = ["F401"]
 "src/blender_mcp/cli.py" = ["T201"]
+"src/blender_mcp/blender_side/**" = ["T201"]  # runs inside Blender; stdout is the result channel
 "src/blender_mcp/config.py" = ["F403", "F405"]
 "src/blender_mcp/decorators.py" = ["F403", "F405"]
 "src/blender_mcp/exceptions.py" = ["F403", "F405"]
