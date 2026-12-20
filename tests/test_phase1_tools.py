@@ -27,6 +27,12 @@ class TestBpyApiDocs:
 
 
 class TestBlenderRuntime:
+    @pytest.fixture(autouse=True)
+    def _no_socket_bridge(self):
+        # The socket bridge is tried first; a real Blender open on this machine must not decide these tests.
+        with patch("blender_mcp.utils.blender_runtime.exec_via_socket_bridge", new=AsyncMock(return_value=None)):
+            yield
+
     @pytest.mark.asyncio
     async def test_prefers_session_when_connected(self):
         from blender_mcp.utils.blender_runtime import execute_bpy_script
