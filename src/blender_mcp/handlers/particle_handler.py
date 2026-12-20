@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..decorators import blender_operation
+from ..utils.script_result import script_result
 
 logger = logging.getLogger(__name__)
 from ..utils.blender_executor import get_blender_executor
@@ -45,13 +46,8 @@ def create_particle_system():
     if not obj:
         return {{'status': 'ERROR', 'error': 'Object not found'}}
 
-    bpy.ops.object.select_all(action='DESELECT')
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-
-    if obj.particle_systems:
-        bpy.ops.object.particle_system_add()
-
+    # modifiers.new adds the system without an operator context (works headless and live)
+    obj.modifiers.new('{system_name}', 'PARTICLE_SYSTEM')
     ps = obj.particle_systems[-1]
     ps.name = '{system_name}'
     settings = ps.settings
@@ -75,7 +71,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to create particle system: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -139,7 +135,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to bake particles: {e!s}")
         return {"status": "ERROR", "error": str(e)}

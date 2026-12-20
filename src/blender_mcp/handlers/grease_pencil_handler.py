@@ -13,6 +13,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..compat import *
+from ..utils.script_result import script_result
 
 logger = logging.getLogger(__name__)
 from ..decorators import blender_operation
@@ -157,7 +158,7 @@ except Exception as e:
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to create Grease Pencil: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -265,7 +266,7 @@ except Exception as e:
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to draw Grease Pencil stroke: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -306,7 +307,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set GP material: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -339,7 +340,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set GP layer: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -376,7 +377,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to animate GP stroke: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -416,7 +417,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set onion skinning: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -456,7 +457,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to add GP modifier: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -508,7 +509,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to fill GP region: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -624,7 +625,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to interpolate GP frames: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -669,7 +670,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to delete GP strokes: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -704,7 +705,7 @@ except Exception as e:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to list GP layers: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -770,7 +771,7 @@ except Exception as e:
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to convert Grease Pencil: {e!s}")
         return {"status": "ERROR", "error": str(e)}

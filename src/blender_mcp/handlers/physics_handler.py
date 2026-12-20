@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..compat import *
+from ..utils.script_result import script_result
 
 logger = logging.getLogger(__name__)
 from ..decorators import blender_operation
@@ -160,7 +161,7 @@ def setup_physics():
 
         # Pin group for cloth (vertex group to pin parts of the cloth)
         if '{kwargs.get("pin_group", "")}':
-            settings.vertex_group_mass = '{kwargs["pin_group"]}'
+            settings.vertex_group_mass = '{kwargs.get("pin_group", "")}'
             settings.pin_stiffness = {kwargs.get("pin_stiffness", 0.5)}
 
     return {{
@@ -185,7 +186,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to enable physics: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -257,7 +258,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to bake physics simulation: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -345,7 +346,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to add force field: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -478,7 +479,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to configure cloth simulation: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -606,7 +607,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to bake cloth simulation: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -734,7 +735,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to add rigid body constraint: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -838,7 +839,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to configure rigid body world: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -1001,7 +1002,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set rigid body collision shape: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -1151,7 +1152,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to configure particle physics: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -1288,7 +1289,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to control particle emission: {e!s}")
         return {"status": "ERROR", "error": str(e)}

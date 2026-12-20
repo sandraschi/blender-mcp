@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..decorators import blender_operation
+from ..utils.script_result import script_result
 
 logger = logging.getLogger(__name__)
 from ..utils.blender_executor import get_blender_executor
@@ -51,7 +52,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to create armature: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -113,7 +114,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to add bone: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -166,7 +167,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to create IK: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -207,7 +208,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to list bones: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -275,7 +276,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to pose bone: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -330,7 +331,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set bone keyframe: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -371,7 +372,7 @@ print(str(result))
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to reset pose: {e!s}")
         return {"status": "ERROR", "error": str(e)}

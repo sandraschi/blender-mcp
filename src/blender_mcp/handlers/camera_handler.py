@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..compat import *
+from ..utils.script_result import script_result
 
 logger = logging.getLogger(__name__)
 from ..decorators import blender_operation
@@ -109,7 +110,7 @@ print(str(result))
 
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to create camera: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -137,7 +138,7 @@ else:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set active camera: {e!s}")
         return {"status": "ERROR", "error": str(e)}
@@ -166,7 +167,7 @@ else:
 """
     try:
         output = await _executor.execute_script(script)
-        return {"status": "SUCCESS", "output": output}
+        return script_result(output)
     except Exception as e:
         logger.error(f"Failed to set camera lens: {e!s}")
         return {"status": "ERROR", "error": str(e)}
