@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-21
+
 ### Added
 - **Find models** (Repository page; REST `/api/v1/assets/*`): Poly Haven search (name, tags,
   description; cached list) and download (glTF + .bin + textures, 1k), Sketchfab search and download
@@ -34,6 +36,10 @@
 - Native Blender 5.3 Gaussian-splat import, geometry-nodes modifier inputs, boolean solver.
 
 ### Fixed
+- **Claude Desktop extension (`.mcpb`) did not start** on a machine without fastmcp already
+  installed: 0.12.0 launched `python src/blender_mcp/server.py` and shipped no dependencies.
+  The bundle now runs `uv run --directory <bundle> python -m blender_mcp` with its own
+  dependency list (`mcpb/pyproject.toml`), so uv installs them on first start (BUG-110).
 - Tripo moved to its v3 API (`openapi.tripo3d.ai/v3`); the v2 `/openapi/task` calls and the
   `model_version` field are gone. Downloads no longer send the API key to Tripo's signed file URLs, and
   `banned` / `expired` task states end the poll.

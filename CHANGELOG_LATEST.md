@@ -1,20 +1,21 @@
-# blender-mcp v0.12.0
+# blender-mcp v0.13.0
 
-Blender 5.x support, a project depot with 8 demo projects, and a webapp that actually starts Blender.
+Every tool now works in the open Blender window, models from Poly Haven, Sketchfab and Tripo, a scene builder driven by a local language model, and a Claude Desktop extension that starts on a clean machine.
 
 ### Install
 
-- **Desktop app (webapp + server):** `blender-mcp-0.12.0-setup.exe`. The installer is unsigned: when Windows SmartScreen warns, choose "More info" and then "Run anyway". It installs for the current user only and needs no admin rights.
-- **Claude Desktop only:** `blender-mcp-0.12.0.mcpb` registers the MCP server and does not include the webapp.
+- **Desktop app (webapp + server):** `blender-mcp-0.13.0-setup.exe`. The installer is unsigned: when Windows SmartScreen warns, choose "More info" and then "Run anyway". It installs for the current user only and needs no admin rights.
+- **Claude Desktop only:** `blender-mcp-0.13.0.mcpb` registers the MCP server and does not include the webapp. It needs `uv` (the `install.ps1` one-liner installs it); dependencies are installed on first start. If you installed the 0.12.0 extension, install this one over it: 0.12.0 did not start unless fastmcp was already installed.
 
-Needs Blender 4.2 or newer. Tested on 4.4.0 and 5.3.1.
+Needs Blender 4.2 or newer.
 
 ### Highlights
 
-- **Projects page:** browse, search and filter the projects. Open one in the running Blender (an unbuilt project is built first), and rebuild, re-render the thumbnail, duplicate or delete it.
-- **Start Blender** from the top bar or the dashboard. The webapp shows whether Blender is running and which file it has open.
-- **8 demo projects** with thumbnails. All 8 build on Blender 4.4 and 5.3.
-- **Blender 5.x:** the VSE, compositor, grease pencil, materials, import/export and rendering tools were reworked for the 5.x API. The compatibility smoke test runs the real handlers headless: 104/104 cases pass on 5.3.1 and 103/103 on 4.4.0. It now also fails when a script swallows its own error.
-- **Furniture tools** rebuilt (29 types, 14 styles, rooms with doors and windows), and grease pencil interpolation now really creates the in-between frames.
+- **Live window for every tool:** while a Blender window with the bridge is open, each tool runs there, one undo step per call. Before, most tools started a fresh headless Blender, so nothing showed and nothing persisted.
+- **Find models** (Repository page): search and download from Poly Haven and Sketchfab, with licence and author written next to each download, then import into Blender.
+- **Tripo models:** API key setting, credit balance, your generations, generate and import.
+- **Build from a prompt:** LM Studio, Ollama or any OpenAI-compatible model plans a scene as real tool calls, checked against each tool's schema, stepped through in Blender with Back, Pause and Review and fix.
+- **Hands-on tour:** 12 real tool calls, one at a time in the window.
+- **Fixes:** many tools that failed on every call (materials, selection, physics, particles, camera target) and handlers that reported success whatever happened.
 
 See CHANGELOG.md for the full list.
