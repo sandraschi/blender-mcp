@@ -27,3 +27,9 @@ def test_bundled_copy_matches_addon_source():
     src = (REPO / "addon" / "blender_bridge_addon.py").read_bytes()
     bundled = (REPO / "mcpb" / "assets" / "addon" / "blender_bridge_addon.py").read_bytes()
     assert bundled == src
+
+
+def test_docs_copy_matches_addon_source():
+    """docs/ keeps a copy for older links (docs/BLENDER_BRIDGE_ADDON.md); it must not drift."""
+    src = (REPO / "addon" / "blender_bridge_addon.py").read_bytes()
+    assert (REPO / "docs" / "blender_bridge_addon.py").read_bytes() == src

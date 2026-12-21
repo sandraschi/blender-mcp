@@ -2,9 +2,15 @@
 
 ## Build 2026-12-21 (v0.13.0)
 
-**Status:** Built and smoke-tested. `dist/blender-mcp-0.13.0-setup.exe` (35.9 MB, sha256
-`a7f44f6b0bf8`), `dist/blender-mcp-0.13.0.mcpb` (2.5 MB). Releases the work on main
-since 0.12.0 plus the `.mcpb` dependency fix (BUG-110).
+**Status:** Built and smoke-tested. `dist/blender-mcp-0.13.0-setup.exe` (43.3 MB, sha256
+`7a606c1fcea0`), `dist/blender-mcp-0.13.0.mcpb` (2.5 MB, sha256 `3b251bdfa986`). Releases
+the work on main since 0.12.0 plus the `.mcpb` dependency fix (BUG-110), the Material Store
+and the bridge handoff fix (BUG-111).
+
+Third build of the day. The first (35.9 MB, `a7f44f6b0bf8`) passed CUA but was not shipped:
+the bundle could not find the bridge addon (fixed in d246831), and the Material Store was
+still a mock with materials that did not look like their names (9013d6f, 22ff8be). A
+second build was stopped mid-run for the same reason.
 
 ### Pre-build audit
 No change to `native/`, the spec, `run_server.py` or `build.ps1` since 0.12.0 except the
@@ -22,8 +28,10 @@ version, so the 0.12.0 A-J audit below still holds.
 ### Verification
 - Frozen backend smoke passed (33.8 MB).
 - `.mcpb`: pack step 10b (clean unpack, no repo venv): `STDIO OK blender-mcp 0.13.0, 72 tools`.
-- CUA v18 on the shipped installer: 12/12, 23 pages, 169 backend requests, clean uninstall.
-- ruff, format, pytest (1 skip), tsc, biome clean.
+- CUA v18 on the shipped installer: 12/12, clean uninstall.
+- Material Store checked in the browser against Blender 5.3.1: Apply put Marble on the
+  cube (node tree read back from the window), a second Apply reused it, Gold replaced it.
+- ruff, format, pytest (251 passed, 1 skip), tsc, biome clean.
 
 ## Build 2026-12-20 (v0.12.0) - released
 
