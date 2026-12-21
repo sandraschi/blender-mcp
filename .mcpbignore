@@ -24,7 +24,9 @@ justfile
 Makefile
 build.ps1
 package-lock.json
-pyproject.toml
+# pyproject.toml is NOT ignored: mcpb/pyproject.toml is the bundle's runtime
+# dependency list (BUG-110). The pack root is mcpb/, so the repo-root one is
+# never in the pack anyway.
 uv.lock
 requirements-dev.txt
 Makefile

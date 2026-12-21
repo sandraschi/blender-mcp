@@ -1,0 +1,20 @@
+# Runtime environment of the .mcpb bundle: Claude Desktop launches
+# `uv run --directory <bundle> python -m blender_mcp`, and uv installs these
+# on first start. The code itself comes from <bundle>/src (PYTHONPATH), so
+# this project is not built or installed (BUG-110).
+# Keep in step with [project].dependencies in the repo-root pyproject.toml.
+[project]
+name = "blender-mcp-bundle"
+version = "0.12.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastmcp>=3.4.4,<4",
+    "httpx>=0.25.0",
+    "prefab-ui>=0.14.0",
+    "psutil>=5.9",
+    "pydantic>=2.0.0",
+    "typing-extensions>=4.8.0",
+]
+
+[tool.uv]
+package = false

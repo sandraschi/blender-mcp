@@ -16,8 +16,8 @@
     "type": "python",
     "entry_point": "src/blender_mcp/server.py",
     "mcp_config": {
-      "command": "python",
-      "args": ["src/blender_mcp/server.py"],
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "python", "-m", "blender_mcp"],
       "env": {
         "PYTHONPATH": "${__dirname}/src",
         "PYTHONUNBUFFERED": "1"
