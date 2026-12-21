@@ -315,6 +315,23 @@ async def assets_import(request: Request) -> Any:
     return {"source": pp["source"], "id": pp["asset_id"], **await _import_into_blender(Path(have["path"]))}
 
 
+async def materials_list(request: Request) -> Any:
+    from blender_mcp import materials_catalog
+
+    return {"materials": [m.public() for m in materials_catalog.CATALOG]}
+
+
+async def materials_apply(request: Request) -> Any:
+    from blender_mcp import materials_catalog
+
+    try:
+        return await materials_catalog.apply(request.path_params["material_id"])
+    except LookupError as e:
+        raise depot.DepotError(str(e), 404) from e
+    except RuntimeError as e:
+        raise depot.DepotError(str(e), 409) from e
+
+
 async def tripo_thumb(request: Request) -> Any:
     path = tripo.local_file(request.path_params["task_id"], "thumb")
     if path is None:
@@ -360,6 +377,8 @@ def routes() -> list[Route]:
         Route("/api/v1/assets/{source}/downloaded", _guard(assets_downloaded), methods=["GET"]),
         Route("/api/v1/assets/{source}/{asset_id}/download", _guard(assets_download), methods=["POST"]),
         Route("/api/v1/assets/{source}/{asset_id}/import", _guard(assets_import), methods=["POST"]),
+        Route("/api/v1/materials", _guard(materials_list), methods=["GET"]),
+        Route("/api/v1/materials/{material_id}/apply", _guard(materials_apply), methods=["POST"]),
         Route("/api/v1/tripo/key", _guard(tripo_key_get), methods=["GET"]),
         Route("/api/v1/tripo/key", _guard(tripo_key_put), methods=["PUT"]),
         Route("/api/v1/tripo/balance", _guard(tripo_balance), methods=["GET"]),
