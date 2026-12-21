@@ -40,6 +40,9 @@
   installed: 0.12.0 launched `python src/blender_mcp/server.py` and shipped no dependencies.
   The bundle now runs `uv run --directory <bundle> python -m blender_mcp` with its own
   dependency list (`mcpb/pyproject.toml`), so uv installs them on first start (BUG-110).
+- **`blender_session` `start` from the `.mcpb`** failed with "Bridge addon file not found": the
+  bundle ships the addon under `assets/addon/`, a path the server never looked in. The bundled
+  copy was also an older addon; a test now keeps it equal to `addon/`.
 - Tripo moved to its v3 API (`openapi.tripo3d.ai/v3`); the v2 `/openapi/task` calls and the
   `model_version` field are gone. Downloads no longer send the API key to Tripo's signed file URLs, and
   `banned` / `expired` task states end the poll.

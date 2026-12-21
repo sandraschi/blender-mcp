@@ -41,6 +41,8 @@ def bridge_addon_path() -> Path | None:
         candidates.append(Path(bundle) / "addon" / "blender_bridge_addon.py")
     candidates += [
         _REPO / "addon" / "blender_bridge_addon.py",
+        # .mcpb bundle: _REPO is the unpacked bundle, which ships the addon under assets/
+        _REPO / "assets" / "addon" / "blender_bridge_addon.py",
         _REPO / "mcpb" / "assets" / "addon" / "blender_bridge_addon.py",
     ]
     return next((p for p in candidates if p.is_file()), None)
