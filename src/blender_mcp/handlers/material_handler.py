@@ -244,12 +244,12 @@ mat["is_fabric"] = True
         if fabric_type == MaterialPreset.VELVET:
             script += f"""
 # Velvet specific settings
-bsdf.inputs['Sheen Weight'].default_value = {velvet_softness}
-bsdf.inputs['Sheen Tint'].default_value = (1.0, 1.0, 1.0, 1.0)  # colour since 4.0; white = untinted
+bsdf.inputs['Sheen Weight'].default_value = max(0.6, {velvet_softness})
+# Velvet's rim glow is the pile catching light in its own colour: tint the sheen with it
+bsdf.inputs['Sheen Tint'].default_value = (min(1.0, {base_r} * 2.5), min(1.0, {base_g} * 2.5), min(1.0, {base_b} * 2.5), 1.0)
+bsdf.inputs['Sheen Roughness'].default_value = 0.35
 bsdf.inputs['Specular IOR Level'].default_value = 0.2
 bsdf.inputs['Specular Tint'].default_value = (1.0, 1.0, 1.0, 1.0)  # colour since 4.0; white = untinted
-bsdf.inputs['Subsurface Weight'].default_value = 0.5
-bsdf.inputs['Subsurface Radius'].default_value = (1.0, 0.2, 0.1)  # Reddish subsurface scattering
 """
         elif fabric_type == MaterialPreset.SILK:
             script += f"""
@@ -280,7 +280,7 @@ links.new(noise_tex.outputs['Fac'], bump.inputs['Height'])
 links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
 """
         elif fabric_type == MaterialPreset.BROCADE:
-            script += """
+            script += f"""
 # Brocade fabric with pattern
 wave_tex = nodes.new(type='ShaderNodeTexWave')
 wave_tex.wave_type = 'RINGS'
@@ -289,8 +289,8 @@ wave_tex.inputs['Distortion'].default_value = 5.0
 wave_tex.location = (-400, -200)
 
 color_ramp = nodes.new(type='ShaderNodeValToRGB')
-color_ramp.color_ramp.elements[0].color = (0.8, 0.7, 0.6, 1.0)  # Base color
-color_ramp.color_ramp.elements[1].color = (0.5, 0.4, 0.3, 1.0)  # Pattern color
+color_ramp.color_ramp.elements[0].color = ({base_r}, {base_g}, {base_b}, 1.0)  # Base color
+color_ramp.color_ramp.elements[1].color = ({base_r} * 0.45, {base_g} * 0.45, {base_b} * 0.45, 1.0)  # Pattern
 color_ramp.location = (-200, -200)
 
 # Connect pattern
@@ -309,8 +309,9 @@ normal_map = nodes.new(type='ShaderNodeNormalMap')
 normal_map.inputs['Strength'].default_value = {normal_strength}
 normal_map.location = (-200, -400)
 
-# Connect normal map
-links.new(normal_map.outputs['Normal'], bsdf.inputs['Normal'])
+# Connect normal map, unless a weave bump already drives Normal (it would be overwritten)
+if not bsdf.inputs['Normal'].is_linked:
+    links.new(normal_map.outputs['Normal'], bsdf.inputs['Normal'])
 
 # Set material blend mode for transparency if needed
 if {sub_surface} > 0.3:
@@ -576,13 +577,14 @@ async def create_wood_material(
         roughness: Surface roughness (0-1)
         bump_strength: Bump strength (0-1)
     """
+    # Linear colour (what Blender stores); sRGB-looking values here render washed out.
     wood_colors = {
-        "oak": {"base": (0.4, 0.25, 0.15), "ring": (0.3, 0.2, 0.1)},
-        "mahogany": {"base": (0.3, 0.15, 0.1), "ring": (0.2, 0.1, 0.05)},
-        "pine": {"base": (0.6, 0.45, 0.3), "ring": (0.5, 0.35, 0.2)},
-        "walnut": {"base": (0.25, 0.15, 0.1), "ring": (0.15, 0.1, 0.05)},
-        "cherry": {"base": (0.35, 0.15, 0.1), "ring": (0.25, 0.1, 0.05)},
-        "maple": {"base": (0.7, 0.6, 0.5), "ring": (0.6, 0.5, 0.4)},
+        "oak": {"base": (0.35, 0.18, 0.07), "ring": (0.25, 0.12, 0.04)},
+        "mahogany": {"base": (0.2, 0.05, 0.02), "ring": (0.12, 0.03, 0.01)},
+        "pine": {"base": (0.55, 0.35, 0.15), "ring": (0.4, 0.22, 0.08)},
+        "walnut": {"base": (0.1, 0.05, 0.025), "ring": (0.06, 0.03, 0.015)},
+        "cherry": {"base": (0.3, 0.09, 0.04), "ring": (0.2, 0.06, 0.02)},
+        "maple": {"base": (0.6, 0.45, 0.28), "ring": (0.45, 0.32, 0.18)},
     }
 
     wood_type = wood_type.lower()
@@ -596,22 +598,33 @@ async def create_wood_material(
     try:
         script = _create_base_material_script(name, f"wood_{wood_type}")
         script += f"""
-# Create wood grain
+# Object-space coordinates: grain runs through the object (UVs stretch it and leave seams).
+# Stretching one axis turns the rings into long grain lines along the board.
+links.new(tex_coord.outputs['Object'], mapping.inputs['Vector'])
+mapping.inputs['Scale'].default_value = (1.0, 1.0, 0.12)
+
+# Fine grain (also drives the bump)
 noise = nodes.new('ShaderNodeTexNoise')
-noise.inputs['Scale'].default_value = {grain_scale}
+noise.inputs['Scale'].default_value = {grain_scale * 6}
 noise.inputs['Detail'].default_value = 8.0
 noise.location = (-600, 0)
 
-# Create wood rings
+# Grain lines along the board (Z), wobbled by the wave's own distortion so they look grown
 wave = nodes.new('ShaderNodeTexWave')
-wave.wave_type = 'RINGS'
-wave.inputs['Scale'].default_value = {grain_scale * 0.2}
+wave.wave_type = 'BANDS'
+wave.bands_direction = 'X'
+wave.inputs['Scale'].default_value = {grain_scale * 0.8}
+wave.inputs['Distortion'].default_value = 6.0
+wave.inputs['Detail'].default_value = 3.0
+wave.inputs['Detail Scale'].default_value = 1.5
 wave.location = (-400, 0)
 
-# Mix colors
+# Mix colors: early wood (base) to late wood (ring, darkened for contrast)
 color_ramp = nodes.new('ShaderNodeValToRGB')
+color_ramp.color_ramp.elements[0].position = 0.35
 color_ramp.color_ramp.elements[0].color = ({base_r}, {base_g}, {base_b}, 1.0)
-color_ramp.color_ramp.elements[1].color = ({ring_r}, {ring_g}, {ring_b}, 1.0)
+color_ramp.color_ramp.elements[1].position = 0.9
+color_ramp.color_ramp.elements[1].color = ({ring_r * 0.6}, {ring_g * 0.6}, {ring_b * 0.6}, 1.0)
 color_ramp.location = (-200, 0)
 
 # Bump mapping
@@ -834,7 +847,8 @@ async def create_ceramic_material(
     # Get additional parameters with defaults
     glaze_strength = kwargs.get("glaze_strength", 0.8)
     glaze_roughness = kwargs.get("glaze_roughness", 0.2)
-    glaze_color = kwargs.get("glaze_color", (1.0, 1.0, 1.0))
+    # A clear glaze over the body: same colour, glossier. (A white default washed every ceramic out.)
+    glaze_color = kwargs.get("glaze_color", base_color)
 
     # Unpack colors
     r, g, b = base_color
@@ -987,26 +1001,27 @@ links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
         # Add wear effect if needed
         if wear_amount > 0:
             script += f"""
-# Add wear effect
-wear = nodes.new('ShaderNodeTexVoronoi')
-wear.inputs['Scale'].default_value = 10.0
+# Add wear effect: mottled patches where the leather is rubbed lighter, in its own colour
+wear = nodes.new('ShaderNodeTexNoise')
+wear.inputs['Scale'].default_value = 4.0
+wear.inputs['Detail'].default_value = 6.0
 wear.location = (-800, -400)
 
 wear_ramp = nodes.new('ShaderNodeValToRGB')
-wear_ramp.color_ramp.elements[0].position = 0.4
-wear_ramp.color_ramp.elements[1].position = 0.6
+wear_ramp.color_ramp.elements[0].position = 0.35
+wear_ramp.color_ramp.elements[0].color = ({r}, {g}, {b}, 1.0)
+wear_ramp.color_ramp.elements[1].position = 0.75
+wear_ramp.color_ramp.elements[1].color = (
+    min(1.0, {r} * (1 + {wear_amount} * 2.5)),
+    min(1.0, {g} * (1 + {wear_amount} * 2.5)),
+    min(1.0, {b} * (1 + {wear_amount} * 2.5)),
+    1.0,
+)
 wear_ramp.location = (-600, -400)
 
-wear_mix = nodes.new('ShaderNodeMixRGB')
-wear_mix.inputs['Fac'].default_value = {wear_amount}
-wear_mix.location = (-400, -400)
-
-# Connect wear nodes
 links.new(mapping.outputs['Vector'], wear.inputs['Vector'])
-links.new(wear.outputs['Distance'], wear_ramp.inputs['Fac'])
-wear_mix.inputs[1].default_value = bsdf.inputs['Base Color'].default_value  # a value, not a socket
-links.new(wear_ramp.outputs['Color'], wear_mix.inputs[2])
-links.new(wear_mix.outputs['Color'], bsdf.inputs['Base Color'])
+links.new(wear.outputs['Fac'], wear_ramp.inputs['Fac'])
+links.new(wear_ramp.outputs['Color'], bsdf.inputs['Base Color'])
 """
         # Add stitching if needed
         if stitch_effect:
@@ -1045,6 +1060,75 @@ print(f"SUCCESS: Created {{'{leather_type.value}'}} leather material: {{mat.name
         error_msg = f"Failed to create leather material {name}: {e!s}"
         logger.error(error_msg)
         raise BlenderMaterialError(name, "leather_create", error_msg)
+
+
+def _stone_pattern_script(
+    kind: str,
+    base: tuple[float, float, float],
+    second: tuple[float, float, float],
+    vein_scale: float,
+) -> str:
+    """Node code for one stone's look. Links the colour into bsdf and leaves `height` for the bump."""
+
+    def c(rgb: tuple[float, float, float], k: float = 1.0) -> str:
+        return "(" + ", ".join(f"{min(1.0, v * k):.4f}" for v in rgb) + ", 1.0)"
+
+    def ramp(stops: list[tuple[float, str]], constant: bool = False) -> str:
+        lines = ["ramp = nodes.new('ShaderNodeValToRGB')", "ramp.location = (-400, 0)"]
+        if constant:
+            lines.append("ramp.color_ramp.interpolation = 'CONSTANT'")
+        for i, (pos, col) in enumerate(stops):
+            el = f"ramp.color_ramp.elements[{i}]" if i < 2 else f"ramp.color_ramp.elements.new({pos})"
+            lines.append(f"el = {el}")
+            lines.append(f"el.position = {pos}")
+            lines.append(f"el.color = {col}")
+        lines.append("links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])")
+        return "\n".join(lines) + "\n"
+
+    def wave(direction: str, scale: float, distortion: float, detail: float) -> str:
+        return (
+            "pat = nodes.new('ShaderNodeTexWave')\n"
+            "pat.wave_type = 'BANDS'\n"
+            f"pat.bands_direction = '{direction}'\n"
+            f"pat.inputs['Scale'].default_value = {scale}\n"
+            f"pat.inputs['Distortion'].default_value = {distortion}\n"
+            f"pat.inputs['Detail'].default_value = {detail}\n"
+            "pat.inputs['Detail Scale'].default_value = 1.2\n"
+            "pat.location = (-700, 0)\n"
+            "links.new(mapping.outputs['Vector'], pat.inputs['Vector'])\n"
+        )
+
+    def noise(var: str, scale: float, detail: float) -> str:
+        return (
+            f"{var} = nodes.new('ShaderNodeTexNoise')\n"
+            f"{var}.inputs['Scale'].default_value = {scale}\n"
+            f"{var}.inputs['Detail'].default_value = {detail}\n"
+            f"{var}.location = (-700, -250)\n"
+            f"links.new(mapping.outputs['Vector'], {var}.inputs['Vector'])\n"
+        )
+
+    if kind == "marble":  # thin dark veins through a light body
+        body = wave("DIAGONAL", vein_scale * 0.35, 14.0, 6.0)
+        body += ramp([(0.02, c(second)), (0.12, c(base))])
+        return body + "links.new(pat.outputs['Fac'], ramp.inputs['Fac'])\nheight = pat.outputs['Fac']\n"
+    if kind == "granite":  # hard-edged speckles in three tones
+        body = noise("pat", 45.0, 2.0)
+        body += ramp([(0.0, c(base, 0.15)), (0.42, c(base)), (0.6, c(second)), (0.7, c(base, 1.35))], constant=True)
+        return body + "links.new(pat.outputs['Fac'], ramp.inputs['Fac'])\nheight = pat.outputs['Fac']\n"
+    if kind == "onyx":  # dark stone with bright translucent-looking bands
+        body = wave("DIAGONAL", vein_scale * 0.3, 10.0, 8.0)
+        body += ramp([(0.3, c(base)), (0.75, c(second))])
+        return body + "links.new(pat.outputs['Fac'], ramp.inputs['Fac'])\nheight = pat.outputs['Fac']\n"
+    if kind == "sandstone":  # sediment layers plus a fine sandy grain
+        body = wave("Z", vein_scale * 0.5, 2.0, 4.0)
+        body += ramp([(0.3, c(base)), (0.8, c(second))])
+        body += noise("grain", 150.0, 2.0)
+        return body + "links.new(pat.outputs['Fac'], ramp.inputs['Fac'])\nheight = grain.outputs['Fac']\n"
+    # slate and limestone: low-contrast mottling, slate darker and more layered
+    k_lo, k_hi, scale = (0.7, 1.2, 4.0) if kind == "slate" else (0.85, 1.05, 6.0)
+    body = noise("pat", scale, 12.0)
+    body += ramp([(0.35, c(base, k_lo)), (0.7, c(base, k_hi))])
+    return body + "links.new(pat.outputs['Fac'], ramp.inputs['Fac'])\nheight = pat.outputs['Fac']\n"
 
 
 @blender_operation("create_stone_material", log_args=True)
@@ -1095,6 +1179,8 @@ async def create_stone_material(
             secondary_color = (0.15, 0.15, 0.15)  # Dark gray for marble
         elif stone_type == MaterialPreset.GRANITE:
             secondary_color = (0.4, 0.3, 0.25)  # Brown for granite
+        elif stone_type == MaterialPreset.ONYX:
+            secondary_color = (0.75, 0.72, 0.65)  # Light bands through dark onyx
         else:
             secondary_color = (base_color[0] * 0.7, base_color[1] * 0.7, base_color[2] * 0.7)
 
@@ -1105,9 +1191,7 @@ async def create_stone_material(
     normal_strength = kwargs.get("normal_strength", 0.3)
     displacement = kwargs.get("displacement", 0.02)
 
-    # Unpack colors
-    r1, g1, b1 = base_color
-    r2, g2, b2 = secondary_color
+    r1, g1, b1 = base_color  # the pattern helper colours the surface; this is the plain fallback
 
     try:
         script = _create_base_material_script(name, f"stone_{stone_type.value}")
@@ -1118,61 +1202,16 @@ bsdf.inputs['Metallic'].default_value = 0.0
 bsdf.inputs['Specular IOR Level'].default_value = 0.5
 bsdf.inputs['Roughness'].default_value = {roughness}
 
-# Create veining/wave pattern
-wave = nodes.new('ShaderNodeTexWave')
-wave.wave_type = 'RINGS'
-wave.inputs['Scale'].default_value = {vein_scale}
-wave.inputs['Distortion'].default_value = 5.0
-wave.inputs['Detail Scale'].default_value = 2.0
-wave.location = (-800, 0)
-
-# Add noise for organic variation
-noise = nodes.new('ShaderNodeTexNoise')
-noise.inputs['Scale'].default_value = 10.0
-noise.inputs['Detail'].default_value = 16.0
-noise.location = (-800, -200)
-
-# Mix patterns
-mix_pattern = nodes.new('ShaderNodeMixRGB')
-mix_pattern.blend_type = 'MULTIPLY'
-mix_pattern.inputs['Fac'].default_value = 0.8
-mix_pattern.location = (-600, 0)
-
-# Create color ramp for veins
-color_ramp = nodes.new('ShaderNodeValToRGB')
-ramp = color_ramp.color_ramp
-elements = ramp.elements
-
-# Adjust ramp based on stone type
-if '{stone_type.value}' == 'marble':
-    elements[0].position = 0.4
-    elements[1].position = 0.6
-    elements[0].color = ({r1}, {g1}, {b1}, 1.0)
-    elements[1].color = ({r2}, {g2}, {b2}, 1.0)
-elif '{stone_type.value}' == 'granite':
-    elements[0].position = 0.3
-    elements[1].position = 0.7
-    elements[0].color = ({r1}, {g1}, {b1}, 1.0)
-    elements[1].color = ({r2}, {g2}, {b2}, 1.0)
-    # Add a third color for granite
-    elements.new(0.5)
-    elements[2].color = (0.1, 0.1, 0.1, 1.0)
-
-color_ramp.location = (-400, 0)
-
-# Create bump map
+# Object-space coordinates: the pattern runs through the object, no UV seams
+links.new(tex_coord.outputs['Object'], mapping.inputs['Vector'])
+"""
+        script += _stone_pattern_script(stone_type.value, base_color, secondary_color, vein_scale)
+        script += f"""
+# Bump from the pattern's height
 bump = nodes.new('ShaderNodeBump')
 bump.inputs['Strength'].default_value = {normal_strength}
 bump.location = (-200, 0)
-
-# Connect nodes
-links.new(mapping.outputs['Vector'], wave.inputs['Vector'])
-links.new(mapping.outputs['Vector'], noise.inputs['Vector'])
-links.new(wave.outputs['Fac'], mix_pattern.inputs[1])
-links.new(noise.outputs['Fac'], mix_pattern.inputs[2])
-links.new(mix_pattern.outputs['Color'], color_ramp.inputs['Fac'])
-links.new(color_ramp.outputs['Color'], bsdf.inputs['Base Color'])
-links.new(mix_pattern.outputs['Color'], bump.inputs['Height'])
+links.new(height, bump.inputs['Height'])
 links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
 """
         # Add displacement if enabled
