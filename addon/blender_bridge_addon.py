@@ -53,11 +53,42 @@ _stop_event = threading.Event()
 _server_thread: threading.Thread | None = None
 _server_socket: socket.socket | None = None
 
-# Main-thread task queue (thread-safe via threading.Event)
+# Main-thread handoff: one slot, so one task at a time. Every client connection has
+# its own thread; without the lock two clients (an agent's tool call and the
+# dashboard's status poll) overwrite each other's task and read each other's result.
 _pending_task: dict | None = None
 _pending_event = threading.Event()
 _result_event = threading.Event()
 _result_data: dict | None = None
+_handoff_lock = threading.Lock()
+_task_seq = 0
+
+
+def _run_on_main(task: dict, timeout: float) -> dict | None:
+    """Run a task on Blender's main thread and return its result; None on timeout."""
+    global _pending_task, _result_data, _task_seq
+    import time
+
+    deadline = time.monotonic() + timeout
+    if not _handoff_lock.acquire(timeout=timeout):
+        return None
+    try:
+        _task_seq += 1
+        task_id = _task_seq
+        _result_event.clear()  # before the handoff: a fast main thread must not have its result wiped
+        _result_data = None
+        _pending_task = {**task, "_task": task_id}
+        _pending_event.set()
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0 or not _result_event.wait(left):
+                return None
+            result = _result_data
+            if isinstance(result, dict) and result.get("_task") == task_id:
+                return {k: v for k, v in result.items() if k != "_task"}
+            _result_event.clear()  # a late result from an earlier, timed-out task: keep waiting
+    finally:
+        _handoff_lock.release()
 
 
 # ---------------------------------------------------------------------------
@@ -147,7 +178,6 @@ def _resolve_api_key(pref_attr: str, env_var: str) -> str:
 
 def _handle_client(client: socket.socket):
     """Handle one connected MCP server in a thread."""
-    global _pending_task, _pending_event, _result_data, _result_event
     buf = b""
     header_len = struct.calcsize("!I")
 
@@ -190,15 +220,9 @@ def _handle_client(client: socket.socket):
                     _send_response(client, {"status": "error", "message": "Empty code"})
                     continue
 
-                # Hand off to main thread via timer
-                _result_event.clear()  # before the handoff: a fast main thread must not have its result wiped
-                _result_data = None
-                _pending_task = {"code": code}
-                _pending_event.set()
-
-                # Wait for result (with timeout)
-                if _result_event.wait(timeout=180):
-                    result = _result_data or {}
+                # Hand off to the main thread (timer) and wait for this task's result
+                result = _run_on_main({"code": code}, timeout=180)
+                if result is not None:
                     _send_response(
                         client,
                         {
@@ -233,23 +257,17 @@ def _handle_client(client: socket.socket):
                 continue
 
             if cmd == "get_scene_info":
-                _result_event.clear()  # before the handoff: a fast main thread must not have its result wiped
-                _result_data = None
-                _pending_task = {"cmd": "get_scene_info"}
-                _pending_event.set()
-                if _result_event.wait(timeout=30):
-                    _send_response(client, {"status": "success", "result": _result_data or {}})
+                result = _run_on_main({"cmd": "get_scene_info"}, timeout=30)
+                if result is not None:
+                    _send_response(client, {"status": "success", "result": result})
                 else:
                     _send_response(client, {"status": "error", "message": "Timed out"})
                 continue
 
             if cmd == "screenshot_viewport":
-                _result_event.clear()  # before the handoff: a fast main thread must not have its result wiped
-                _result_data = None
-                _pending_task = {"cmd": "screenshot_viewport", "params": params}
-                _pending_event.set()
-                if _result_event.wait(timeout=60):
-                    _send_response(client, {"status": "success", "result": _result_data or {}})
+                result = _run_on_main({"cmd": "screenshot_viewport", "params": params}, timeout=60)
+                if result is not None:
+                    _send_response(client, {"status": "success", "result": result})
                 else:
                     _send_response(client, {"status": "error", "message": "Screenshot timed out"})
                 continue
@@ -406,7 +424,7 @@ def _process_pending():
     except Exception:
         result = {"success": False, "error": traceback.format_exc()}
 
-    _result_data = result
+    _result_data = {**(result or {}), "_task": task.get("_task")}  # lets the waiter spot a stale result
     _result_event.set()
     return 0.1
 
