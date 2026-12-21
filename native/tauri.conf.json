@@ -1,6 +1,6 @@
 {
   "productName": "Blender MCP",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "identifier": "ai.fleet.blender-mcp",
   "build": {
     "frontendDist": "../webapp/frontend/dist",

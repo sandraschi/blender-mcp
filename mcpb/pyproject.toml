@@ -5,7 +5,7 @@
 # Keep in step with [project].dependencies in the repo-root pyproject.toml.
 [project]
 name = "blender-mcp-bundle"
-version = "0.12.0"
+version = "0.13.0"
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=3.4.4,<4",
