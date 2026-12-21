@@ -1,5 +1,30 @@
 # BUILD_LOG.md — blender-mcp NSIS Build Records
 
+## Build 2026-12-21 (v0.13.0)
+
+**Status:** Built and smoke-tested. `dist/blender-mcp-0.13.0-setup.exe` (35.9 MB, sha256
+`a7f44f6b0bf8`), `dist/blender-mcp-0.13.0.mcpb` (2.5 MB). Releases the work on main
+since 0.12.0 plus the `.mcpb` dependency fix (BUG-110).
+
+### Pre-build audit
+No change to `native/`, the spec, `run_server.py` or `build.ps1` since 0.12.0 except the
+version, so the 0.12.0 A-J audit below still holds.
+
+### Failures and fixes
+1. `build.ps1` copies every `native\target\release\bundle\nsis\*.exe` into `dist\`, so
+   the old `Blender MCP_0.1.0` and `_0.12.0` installers came back; renamed the 0.13.0 one
+   to the contract name and moved the rest out.
+2. First CUA run: 11/12, `pywinauto` not in the venv (a `uv sync` removes it: it is not a
+   declared dependency), so every GUI phase was skipped. Installed pywinauto, pillow and
+   pytesseract into the venv with `uv pip` only: declaring them as dev dependencies makes
+   PyInstaller pick up Pillow (handbrake-mcp 1.2.1 grew 7 MB that way). Second run 12/12.
+
+### Verification
+- Frozen backend smoke passed (33.8 MB).
+- `.mcpb`: pack step 10b (clean unpack, no repo venv): `STDIO OK blender-mcp 0.13.0, 72 tools`.
+- CUA v18 on the shipped installer: 12/12, 23 pages, 169 backend requests, clean uninstall.
+- ruff, format, pytest (1 skip), tsc, biome clean.
+
 ## Build 2026-12-20 (v0.12.0) - released
 
 **Status:** Shipped. Release v0.12.0, tag at 94b2840 (artifacts built from 7dd785a;
