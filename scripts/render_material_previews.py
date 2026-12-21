@@ -98,7 +98,7 @@ def main() -> int:
         return 1
     if not only:
         index = {"tile": args.size, "cols": COLS, "ids": [j["id"] for j in jobs]}
-        INDEX.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+        INDEX.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"{len(jobs)} previews in {ATLAS.name} ({ATLAS.stat().st_size // 1024} KB)")
     return 0
 

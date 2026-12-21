@@ -32,6 +32,12 @@
   run after the step in progress.
 - `blender_session` `undo` / `redo`; `start`/`stop`/`status` now use the bridged window
   (addon loaded at startup, no install step).
+- **Material Store** (webapp; REST `GET /api/v1/materials`, `POST /api/v1/materials/{id}/apply`):
+  the 36 procedural materials the handlers build (metal, wood, stone, glass, ceramic, leather,
+  fabric), each with a preview rendered by Blender from the handler's own script
+  (`scripts/render_material_previews.py`, one WebP sprite sheet). Apply creates the material in the
+  open window and puts it on the selected objects; a material already in the file is reused, so
+  objects wearing it keep it. The page was a mock: eight names drawn as CSS circles, dead buttons.
 - `scripts/tool_result_probe.py`: calls every tool once through a real MCP client.
 - Native Blender 5.3 Gaussian-splat import, geometry-nodes modifier inputs, boolean solver.
 
@@ -52,6 +58,14 @@
   where another program (WSL's relay) answers: LM Studio was reported as having no models. Now 127.0.0.1.
 - **Bridge addon**: the result slot was reset after the task was handed to the main thread, so a
   fast main thread could have its result wiped. Reload the addon in a Blender you started yourself.
+- **Bridge addon, concurrent clients**: two connections at once (an agent's tool call and the
+  dashboard's status poll) shared one task slot and read each other's output; a script could come
+  back "done" without having run. The handoff is now serialised, and each result is matched to its
+  task.
+- **Materials looked wrong**: wood was a flat beige blob (no visible grain, sRGB values used as
+  linear colour); all six stones shared one ring pattern and five got a black-to-white ramp; every
+  ceramic was washed white by a white glaze; leather "wear" drew Voronoi polka dots; cotton and
+  linen lost their weave bump to an empty normal-map node; brocade ignored `base_color`.
 - **Tour start**: waits until Blender has actually reloaded the empty scene (step 1 raced the
   reload), and retries while a just-started window is not yet running code.
 - **`BLENDER_MCP_LIVE_SESSION=0`** now also covers tools that call `execute_bpy_script`

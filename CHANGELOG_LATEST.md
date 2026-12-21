@@ -16,6 +16,7 @@ Needs Blender 4.2 or newer.
 - **Tripo models:** API key setting, credit balance, your generations, generate and import.
 - **Build from a prompt:** LM Studio, Ollama or any OpenAI-compatible model plans a scene as real tool calls, checked against each tool's schema, stepped through in Blender with Back, Pause and Review and fix.
 - **Hands-on tour:** 12 real tool calls, one at a time in the window.
-- **Fixes:** many tools that failed on every call (materials, selection, physics, particles, camera target) and handlers that reported success whatever happened.
+- **Material Store:** 36 procedural materials with previews rendered by Blender; Apply puts one on the objects selected in the open window. The materials themselves were fixed too: wood, stone, ceramic, leather and several fabrics did not look like their names.
+- **Fixes:** many tools that failed on every call (materials, selection, physics, particles, camera target), handlers that reported success whatever happened, and a bridge race where a tool call overlapping the dashboard's status poll could get the wrong result.
 
 See CHANGELOG.md for the full list.
