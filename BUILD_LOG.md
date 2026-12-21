@@ -26,7 +26,11 @@ version, so the 0.12.0 A-J audit below still holds.
    PyInstaller pick up Pillow (handbrake-mcp 1.2.1 grew 7 MB that way). Second run 12/12.
 
 ### Verification
-- Frozen backend smoke passed (33.8 MB).
+- Frozen backend smoke passed.
+- **Open:** the installer is 7.4 MB larger than the first build (43.3 vs 35.9 MB). The CUA
+  tools (pywinauto, pillow, pytesseract) were in the venv this time and PyInstaller bundled
+  them. Harmless but dead weight: add `PIL`, `pywinauto`, `pytesseract`, `comtypes` to the
+  spec's excludes (same open item as handbrake-mcp 1.2.1).
 - `.mcpb`: pack step 10b (clean unpack, no repo venv): `STDIO OK blender-mcp 0.13.0, 72 tools`.
 - CUA v18 on the shipped installer: 12/12, clean uninstall.
 - Material Store checked in the browser against Blender 5.3.1: Apply put Marble on the
