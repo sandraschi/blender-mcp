@@ -28,6 +28,7 @@ Environment variables and Claude Desktop config for blender-mcp.
 | `BLENDER_MCP_LOG_LEVEL` | `INFO` | Python log level |
 | `BLENDER_MCP_LOG_FORMAT` | text | Set to `json` for Loki-friendly logs |
 | `BLENDER_MCP_METRICS_ENABLED` | `true` | Prometheus metrics on HTTP mode |
+| `PROMETHEUS_HOST` | `127.0.0.1` | Metrics server bind address (the Docker image sets `0.0.0.0`) |
 | `PROMETHEUS_PORT` | `9091` | Metrics scrape port when enabled |
 | `SKETCHFAB_API_TOKEN` | - | Sketchfab mesh download (optional) |
 | `PYTHONUNBUFFERED` | - | Set to `1` in Claude Desktop config |

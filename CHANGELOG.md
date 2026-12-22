@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+### Fixed
+- **Metrics server no longer listens on the network**: with the `monitoring` extra installed, port 9091
+  was open on all interfaces, which makes Windows Firewall prompt. It now uses `127.0.0.1`; set
+  `PROMETHEUS_HOST=0.0.0.0` to open it (the Docker image does).
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

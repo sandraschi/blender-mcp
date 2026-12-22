@@ -8,7 +8,7 @@ Optional containerized deployment for headless MCP + metrics. Live GUI sculpting
 docker compose up blender-mcp --build
 ```
 
-HTTP MCP: `http://localhost:10849/mcp`  
+HTTP MCP: `http://localhost:10849/mcp`
 Metrics: `http://localhost:9091/metrics`
 
 ## With monitoring profile
@@ -41,6 +41,7 @@ docker run --rm -p 10849:10849 -p 9091:9091 `
 |----------|---------|---------|
 | `MCP_TRANSPORT` | `http` | Transport mode in container |
 | `MCP_PORT` | `10849` | HTTP MCP port |
+| `PROMETHEUS_HOST` | `0.0.0.0` | Metrics bind address (outside Docker the default is `127.0.0.1`) |
 | `PROMETHEUS_PORT` | `9091` | Metrics scrape port |
 | `BLENDER_MCP_METRICS_ENABLED` | `true` | Enable Prometheus metrics |
 | `BLENDER_MCP_LOG_FORMAT` | `json` | JSON logs for Loki |
