@@ -269,38 +269,25 @@ asgi_app.router.routes.append(Route("/api/v1/diagnostics", endpoint=_diagnostics
 
 
 async def _skills_list_endpoint(request):
-    """GET /api/skills - list registered skills from FastMCP resource providers."""
+    """GET /api/skills - list the skill://<name>/SKILL.md resources."""
     skills = []
-    try:
-        providers = getattr(app, "_resource_providers", [])
-        for prov in providers:
-            if hasattr(prov, "list_resources"):
-                resources = await prov.list_resources()
-                for r in resources:
-                    uri = str(r.uri) if hasattr(r, "uri") else str(r)
-                    if "/SKILL.md" in uri or "skill://" in uri:
-                        skills.append({"uri": uri, "name": uri.split("/")[-2] if "/" in uri else uri})
-    except Exception as e:
-        logger.debug("Skills list failed: %s", e)
+    for resource in await app.list_resources():
+        uri = str(resource.uri)
+        if uri.startswith("skill://") and uri.endswith("/SKILL.md"):
+            skills.append({"uri": uri, "name": uri.split("/")[-2], "description": resource.description})
     return JSONResponse({"success": True, "skills": skills, "count": len(skills)})
 
 
 async def _skills_detail_endpoint(request):
-    """GET /api/skills/{name} - render skill markdown content."""
-    name = request.path_params.get("name", "")
+    """GET /api/skills/{name} - return the skill's markdown."""
+    from fastmcp.exceptions import NotFoundError
+
+    name = request.path_params["name"]
     try:
-        providers = getattr(app, "_resource_providers", [])
-        for prov in providers:
-            if hasattr(prov, "list_resources"):
-                resources = await prov.list_resources()
-                for r in resources:
-                    uri = str(r.uri) if hasattr(r, "uri") else str(r)
-                    if f"skill://{name}/SKILL.md" in uri or (f"/{name}/" in uri and "/SKILL.md" in uri):
-                        content = await prov.read_resource(uri)
-                        return JSONResponse({"success": True, "name": name, "content": str(content)})
-    except Exception as e:
-        logger.debug("Skill detail failed for %s: %s", name, e)
-    return JSONResponse({"success": False, "error": f"Skill '{name}' not found"}, status_code=404)
+        result = await app.read_resource(f"skill://{name}/SKILL.md")
+    except NotFoundError:
+        return JSONResponse({"success": False, "error": f"Skill '{name}' not found"}, status_code=404)
+    return JSONResponse({"success": True, "name": name, "content": result.contents[0].content})
 
 
 asgi_app.router.routes.append(Route("/api/skills", endpoint=_skills_list_endpoint, methods=["GET"]))

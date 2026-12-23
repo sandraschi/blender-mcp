@@ -367,12 +367,12 @@ def _register_fleet_api(app):
 
 
 def _register_skills_provider(app):
-    """Register SkillsDirectoryProvider so /api/skills serves our skill/* content."""
+    """Serve the skills bundled in this package as skill://<name>/SKILL.md resources."""
     from pathlib import Path as _Path
 
     from fastmcp.server.providers.skills import SkillsDirectoryProvider
 
-    skills_dir = _Path(__file__).resolve().parent.parent.parent / "skills"
+    skills_dir = _Path(__file__).resolve().parent / "skills"
     if skills_dir.is_dir():
         try:
             provider = SkillsDirectoryProvider(roots=str(skills_dir))

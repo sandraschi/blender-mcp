@@ -10,7 +10,12 @@ Covers modeling, materials, lighting, animation, rendering, scene management,
 physics, video editing, AI generation, and game/VR export.
 
 Repo: `D:\Dev\repos\blender-mcp` — server `src/blender_mcp/`, webapp `webapp/frontend/src/`,
-docs `docs/`, addon `addon/blender_bridge_addon.py`, skills `skills/blender-expert/SKILL.md`.
+docs `docs/`, addon `addon/blender_bridge_addon.py`, skills `src/blender_mcp/skills/*/SKILL.md`.
+
+**Start with the server's own skills** (`skill://blender-expert/SKILL.md`,
+`skill://autonomous-modeling/SKILL.md`, `skill://pipeline-automation/SKILL.md`). Their calls are
+checked against the registered tools by `tests/test_skills.py`. This file is a wider overview and is
+not checked: where the two differ, or an operation here is refused, trust the tool's own schema.
 
 ## 1. Who are you? Route first (agent vs human)
 
@@ -21,7 +26,7 @@ There are exactly two consumption paths. Pick one and stay in it.
 You drive Blender through MCP tool calls. The human never touches Blender's UI.
 Preferred clients: Claude Desktop, Cursor, VS Code (stdio `uv run blender-mcp --stdio`).
 
-1. Discover: `blender_help(operation="list_tools")` or `blender_help(operation="search", query="...")`.
+1. Discover: the tool list your client shows; each tool's schema names its operations.
 2. Health: `blender_status(operation="status")` — checks server + Blender executable.
    Deep checks: `system_info`, `health_check`, `performance_monitor`.
 3. Build with portmanteau tools (Section 3). Every tool takes `operation=` + params.
@@ -29,8 +34,9 @@ Preferred clients: Claude Desktop, Cursor, VS Code (stdio `uv run blender-mcp --
 5. Verify with `blender_render(operation="render_preview" | "screenshot_viewport")`
    and `blender_validation(operation="validate_avatar")` before export.
 
-Never tell the user to click inside Blender unless they explicitly asked for
-live-viewport mode. Default to headless — it just works.
+Never tell the user to click inside Blender. For more than one call, run
+`blender_session(operation="start")` first: without a window every call gets its own empty
+scene and nothing is kept.
 
 ### Path B — You are helping a HUMAN using the webapp
 
@@ -39,7 +45,7 @@ an MCP client — every button calls the same tools from Path A via `POST /tool`
 Guide the human to the right page (Section 5), not to raw tool JSON.
 
 - Start: `.\\start.ps1` (from repo root). Flags: `-Headless`, `-BackendOnly`, `-NoBrowser`.
-- Chat page (`/chat`) = `ai_chat` tool with `skills/blender-expert/SKILL.md` as system context.
+- Chat page (`/chat`) = `ai_chat` tool with `src/blender_mcp/skills/blender-expert/SKILL.md` as system context.
 - Construct (`/construct`) + AI Constructor (`/constructor`) = `construct_object` /
   `manage_object_construction` + `generate_blender_script`.
 - Agent Tools (`/agent-tools`) = `agentic_blender_workflow` + `intelligent_3d_processing`.
@@ -66,8 +72,9 @@ If the human says "the dashboard is offline": check backend health
   **Blender MCP Bridge** → Scene properties → Start Bridge. Then
   `blender_render(operation="screenshot_viewport")` works.
 - Each `script_execute` in headless mode is a fresh Blender process — no
-  persistent selection/viewport state. For multi-step stateful work use
-  `blender_workflow(operation="execute", steps=[...])` (single execution context).
+  persistent scene, selection or viewport state. For multi-step work open a window with
+  `blender_session(operation="start")`, or put the whole job in one `script_execute`.
+  `blender_workflow` steps share a scene only while a window is open.
 
 ## 3. Tool catalog (agent path — authoritative)
 

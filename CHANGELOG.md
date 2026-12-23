@@ -1,7 +1,28 @@
 ## [Unreleased]
 
+### Added
+- **Three working skills**, served to any MCP client as `skill://<name>/SKILL.md` and shown on the
+  Skills page: `blender-expert`, `autonomous-modeling`, `pipeline-automation`. The old texts mostly
+  showed calls that do not exist. `tests/test_skills.py` now checks every call against the real tools.
+
+### Changed
+- Skills live in `src/blender_mcp/skills/`, so the wheel, the installer and the `.mcpb` contain them.
+- `blender_workflow` warns when no Blender window is open, because its steps then share nothing.
+
 ### Fixed
-- **Metrics server no longer listens on the network**: with the `monitoring` extra installed, port 9091
+- **Skills page was always empty**: `/api/skills` and `/api/skills/{name}` used a FastMCP attribute
+  that no longer exists.
+- **`blender_workflow` and `blender_help` failed on every call** (missing `await`, bad import).
+- **`construct_object`, `manage_object_construction` and `ai_chat`** called the client's model with
+  arguments FastMCP does not accept, and the first two also asked the caller for `ctx`.
+- **`blender_transform`**: rotate and scale did nothing; `apply_transform` failed.
+- **`blender_mesh`** editing (extrude, inset, subdivide, join, triangulate and others) sent scripts
+  that did not compile.
+- **`blender_uv`**: `smart_project` failed; cube, cylinder and sphere projection were missing.
+- **`blender_modifiers`**: `get_modifiers` always returned an empty list.
+- **`blender_validation`**: checks crashed or ignored `object_name`; triangle counts were wrong.
+- **`blender_scene`**: `setup_lighting` reported an error after adding the light.
+- **`blender_import`**: `link_asset` crashed. **`blender_particles`**: hair and others failed on import.- **Metrics server no longer listens on the network**: with the `monitoring` extra installed, port 9091
   was open on all interfaces, which makes Windows Firewall prompt. It now uses `127.0.0.1`; set
   `PROMETHEUS_HOST=0.0.0.0` to open it (the Docker image does).
 

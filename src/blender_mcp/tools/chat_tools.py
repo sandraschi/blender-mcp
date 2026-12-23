@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 _READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 _MUTATING = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}
 _DESTRUCTIVE = {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}
-SKILL_PATH = Path(__file__).resolve().parent.parent.parent.parent / "skills" / "blender-expert" / "SKILL.md"
+SKILL_PATH = Path(__file__).resolve().parent.parent / "skills" / "blender-expert" / "SKILL.md"
 
 
 def _load_skill_context() -> str:
@@ -55,12 +55,11 @@ def _register_chat_tools():
         system_ctx = _load_skill_context()
         try:
             result = await ctx.sample(
-                content=f"{system_ctx}\n\nUser: {message.strip()}",
-                metadata={"type": "chat", "topic": "blender"},
+                messages=f"{system_ctx}\n\nUser: {message.strip()}",
                 max_tokens=8192,
                 temperature=0.5,
             )
-            return {"success": True, "data": {"response": result.content, "actions": []}}
+            return {"success": True, "data": {"response": result.text or "", "actions": []}}
         except Exception as e:
             logger.debug("ctx.sample not available (%s), falling back to Ollama", e)
 

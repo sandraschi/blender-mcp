@@ -97,7 +97,8 @@ export default function Chat() {
         const r = await fetch(`${base}/api/skills`);
         if (r.ok) {
           const data = await r.json();
-          if (data.skills?.length > 0) setSkillName(data.skills[0].name || "blender-expert");
+          // ai_chat always loads blender-expert as its context
+          if (data.skills?.some((s: { name: string }) => s.name === "blender-expert")) setSkillName("blender-expert");
         }
       } catch {
         /* ignore */
