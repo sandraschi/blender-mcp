@@ -74,6 +74,19 @@ def _send_socket_cmd(host: str, port: int, cmd: dict, timeout: int = BRIDGE_TIME
             logger.debug("Bridge socket close failed: %s", e)
 
 
+async def live_session_available() -> bool:
+    """True when a Blender window with the bridge answers, so state persists between calls."""
+    import asyncio
+
+    if live_session_disabled():
+        return False
+    try:
+        pong = await asyncio.to_thread(_send_socket_cmd, BRIDGE_HOST, BRIDGE_PORT, {"type": "ping"}, 1)
+    except (OSError, ConnectionError, ValueError):
+        return False
+    return bool((pong or {}).get("result", {}).get("pong"))
+
+
 async def exec_via_socket_bridge(script: str, timeout: int = BRIDGE_TIMEOUT) -> dict[str, Any] | None:
     """Try to execute via TCP socket bridge. Returns None if bridge is unreachable."""
     try:

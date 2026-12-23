@@ -10,8 +10,6 @@ from typing import Any
 
 from blender_mcp.compat import *
 
-from ..compat import *
-
 
 @dataclass
 class ParameterInfo:

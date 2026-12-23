@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
+from blender_mcp.utils.blender_runtime import live_session_available
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +87,9 @@ def _register_workflow_tools():
         This tool enables complex workflows without multiple round-trips to the MCP server.
         Operations are executed sequentially, with optional variable passing between steps.
 
+        Steps share one scene only while a Blender window is open (blender_session start).
+        Without it every step runs in its own empty scene, and the reply carries a warning.
+
         OPERATIONS:
         - list_templates: List available workflow templates
         - get_template: Get details of a specific template
@@ -124,7 +128,7 @@ def _register_workflow_tools():
             # Execute custom steps
             blender_workflow(operation="execute", steps=[
                 {"tool": "blender_mesh", "operation": "create_cube", "name": "MyCube"},
-                {"tool": "blender_transform", "operation": "set_location", "object_name": "MyCube", "x": 5},
+                {"tool": "blender_transform", "operation": "set_location", "object_names": "MyCube", "x": 5},
                 {"tool": "blender_materials", "operation": "create_metal", "name": "Gold", "metal_type": "gold"},
                 {"tool": "blender_materials", "operation": "assign_to_object", "object_name": "MyCube", "material_name": "Gold"}
             ])
@@ -227,8 +231,7 @@ def _register_workflow_tools():
 
                 # Get the tool function
                 try:
-                    # Public sync API - private _tool_manager was removed in FastMCP 3.4.x
-                    tool_func = app.get_tool(tool_name)
+                    tool_func = await app.get_tool(tool_name)
 
                     if not tool_func:
                         error = f"Step {step_num}: Tool '{tool_name}' not found"
@@ -282,7 +285,13 @@ def _register_workflow_tools():
                         )
                     results.append({"step": step_num, "error": error})
 
-            return json.dumps({"success": True, "steps_executed": len(results), "results": results}, indent=2)
+            reply = {"success": True, "steps_executed": len(results), "results": results}
+            if not await live_session_available():
+                reply["warning"] = (
+                    "No Blender window is open, so each step ran in its own empty scene and nothing was kept. "
+                    'Call blender_session(operation="start") first, or do the whole job in one script_execute.'
+                )
+            return json.dumps(reply, indent=2)
 
         else:
             return f"Unknown operation: {operation}. Available: execute, list_templates, get_template"

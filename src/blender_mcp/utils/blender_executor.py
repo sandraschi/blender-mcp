@@ -350,16 +350,9 @@ except Exception as e:
         Each successful call is pushed as one undo step, so Ctrl+Z in Blender (or
         blender_session operation=undo) reverts exactly that tool call.
         """
-        from .blender_runtime import BRIDGE_HOST, BRIDGE_PORT, _send_socket_cmd, live_session_disabled
+        from .blender_runtime import BRIDGE_HOST, BRIDGE_PORT, _send_socket_cmd, live_session_available
 
-        if live_session_disabled():
-            return None
-
-        try:
-            pong = await asyncio.to_thread(_send_socket_cmd, BRIDGE_HOST, BRIDGE_PORT, {"type": "ping"}, 1)
-        except (OSError, ConnectionError, ValueError):
-            return None
-        if not (pong or {}).get("result", {}).get("pong"):
+        if not await live_session_available():
             return None
 
         body = self._indent_script(with_compat(script), 4)

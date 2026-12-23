@@ -110,9 +110,9 @@ else:
     settings.emit_from = 'FACE'
     settings.use_emit_random = False
 
-    logger.info(f"✨ Created hair particle system for '{object_name}'")
+    print(f"Created hair particle system for '{object_name}'")
 """
-                from ..utils.blender_executor import get_blender_executor
+                from blender_mcp.utils.blender_executor import get_blender_executor
 
                 executor = get_blender_executor()
                 await executor.execute_script(script)
@@ -153,7 +153,7 @@ smoke_mod.flow_settings.temperature = 1.0  # Hot fire
 
 print(f"Created fire particle effect for '{object_name}'")
 """
-                from ..utils.blender_executor import get_blender_executor
+                from blender_mcp.utils.blender_executor import get_blender_executor
 
                 executor = get_blender_executor()
                 await executor.execute_script(script)

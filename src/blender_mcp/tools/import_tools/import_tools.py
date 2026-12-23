@@ -40,7 +40,7 @@ def _register_import_tools():
         Import 3D files into Blender scenes.
 
         Supports multiple operations through the operation parameter:
-        - import_[format]: Import files in any supported format (FBX, OBJ, GLTF, STL, PLY, etc.)
+        - import_fbx / import_obj / import_gltf (also reads .glb) / import_stl / import_ply / import_usd / import_vrm: import a file
         - import_cad: Import CAD files (STEP, STP, IGES, IGS) with automatic conversion
         - link_asset: Link external assets without importing
 
@@ -101,7 +101,7 @@ def _register_import_tools():
                 )
 
             elif operation == "link_asset":
-                return await link_asset(filepath=filepath, name=kwargs.get("asset_name", "LinkedAsset"))
+                return await link_asset(filepath=filepath, name=asset_name)
 
             else:
                 return f"Unknown import operation: {operation}. Use import_[format] or link_asset"

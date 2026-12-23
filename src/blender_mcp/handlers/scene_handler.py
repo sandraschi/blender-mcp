@@ -280,7 +280,7 @@ bpy.context.collection.objects.link(light_object)
 light_object.location = {list(location)}
 light_object.rotation_euler = {list(rotation)}
 
-print(f"Added {{light_type}} light to scene")
+print("Added {light_type} light to scene")
 '''
     await _executor.execute_script(script)
     return f"Set up {light_type} lighting in the scene"
