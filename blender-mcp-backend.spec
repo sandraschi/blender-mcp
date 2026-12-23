@@ -1,4 +1,4 @@
-﻿import sys, os
+import sys, os
 site_pkgs = os.path.abspath('.venv/Lib/site-packages')
 if site_pkgs not in sys.path:
     sys.path.insert(0, site_pkgs)
@@ -17,13 +17,12 @@ a = Analysis(
         'uvicorn.protocols.http.httptools_impl', 'uvicorn.protocols.http.h11_impl',
         'uvicorn.lifespan', 'uvicorn.lifespan.on',
     ] + collect_submodules('fastmcp')
-    + [m for m in collect_submodules('blender_mcp') if 'validation_handler' not in m]
+    + collect_submodules('blender_mcp')
     + ['mcp', 'mcp.types', 'mcp.shared'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['tkinter', 'setuptools', 'pip', 'wheel', 'test', 'tests', 'unittest',
-              'blender_mcp.handlers.validation_handler'],
+    excludes=['tkinter', 'setuptools', 'pip', 'wheel', 'test', 'tests', 'unittest'],
     noarchive=True,
     optimize=0,
 )

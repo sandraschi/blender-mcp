@@ -14,24 +14,24 @@ logger = logging.getLogger(__name__)
 
 def _object_setup(name: str) -> str:
     return f"""
-obj = bpy.data.objects.get({name!r})
-if obj is None:
-    raise RuntimeError(f"Object not found: {{name!r}}")
-if obj.type != 'MESH':
-    raise RuntimeError(f"Object {{obj.name}} is not a mesh")
-bpy.ops.object.select_all(action='DESELECT')
-obj.select_set(True)
-bpy.context.view_layer.objects.active = obj
+    obj = bpy.data.objects.get({name!r})
+    if obj is None:
+        raise RuntimeError("Object not found: " + {name!r})
+    if obj.type != 'MESH':
+        raise RuntimeError(f"Object {{obj.name}} is not a mesh")
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
 """
 
 
 async def _run_mesh_script(script_name: str, body: str, *, prefer_session: bool = True) -> dict[str, Any]:
-    indented_body = "\n".join(f"    {line}" if line.strip() else line for line in body.splitlines())
+    """Run body, whose lines are already indented four spaces, inside a try block in Blender."""
     script = f"""
 import bpy
 import json
 try:
-{indented_body}
+{body}
     print("MESH_EDIT_RESULT:" + json.dumps(result))
 except Exception as e:
     print("MESH_EDIT_ERROR:" + str(e))

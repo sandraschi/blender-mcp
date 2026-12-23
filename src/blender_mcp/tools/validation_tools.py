@@ -64,6 +64,7 @@ def _register_validation_tools():
             polycount_limit: Custom polycount limit override
             material_limit: Custom material count limit override
             bone_limit: Custom bone count limit override
+            object_name: Mesh to check; empty means the active object
 
         Returns:
             Formatted validation report with status, issues, and recommendations
@@ -123,6 +124,7 @@ def _register_validation_tools():
                     check_rigging=check_rigging,
                     check_transforms=check_transforms,
                     check_textures=check_textures,
+                    object_name=object_name,
                 )
 
             elif operation == "validate_model":
@@ -133,26 +135,27 @@ def _register_validation_tools():
                     check_rigging=check_rigging,
                     check_transforms=check_transforms,
                     check_textures=check_textures,
+                    object_name=object_name,
                 )
 
             elif operation == "check_polycount":
                 # Individual checks with custom limits
                 limit = polycount_limit or 70000  # Default to VRChat PC limit
-                result = _validate_polycount(limit)
+                result = await _validate_polycount(limit, object_name=object_name)
 
             elif operation == "check_materials":
                 limit = material_limit or 8  # Default material limit
-                result = _validate_materials(limit)
+                result = await _validate_materials(limit, object_name=object_name)
 
             elif operation == "check_rigging":
                 limit = bone_limit or 256  # Default bone limit
-                result = _validate_rigging(limit)
+                result = await _validate_rigging(limit, object_name=object_name)
 
             elif operation == "check_transforms":
-                result = _validate_transforms()
+                result = await _validate_transforms(object_name=object_name)
 
             elif operation == "check_textures":
-                result = _validate_textures()
+                result = await _validate_textures(object_name=object_name)
 
             else:
                 return f"Unknown validation operation: {operation}"

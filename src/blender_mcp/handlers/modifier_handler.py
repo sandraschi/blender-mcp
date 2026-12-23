@@ -251,7 +251,7 @@ def get_modifiers():
         modifiers = []
         for mod in obj.modifiers:
             # Skip if type filter is specified and doesn't match
-            if '{modifier_type}' and mod.type != '{modifier_type}':
+            if '{modifier_type or ""}' and mod.type != '{modifier_type or ""}':
                 continue
 
             # Get common properties

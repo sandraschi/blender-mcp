@@ -11,11 +11,17 @@ from typing import Any
 from ..decorators import blender_operation
 
 logger = logging.getLogger(__name__)
-from ..exceptions import BlenderValidationError
 from ..utils.blender_executor import get_blender_executor
 
 # Initialize the executor with default Blender executable
 _executor = get_blender_executor()
+
+
+def _for_object(script: str, object_name: str) -> str:
+    """Point a check script at the named object instead of the active one."""
+    if not object_name:
+        return script
+    return script.replace("bpy.context.active_object", f"bpy.data.objects.get({object_name!r})")
 
 
 class ValidationPlatform(StrEnum):
@@ -28,12 +34,13 @@ class ValidationPlatform(StrEnum):
 
 
 @blender_operation("validate_avatar")
-def validate_avatar(
+async def validate_avatar(
     target_platform: str = "vrchat",
     check_materials: bool = True,
     check_rigging: bool = True,
     check_transforms: bool = True,
     check_textures: bool = True,
+    object_name: str = "",
 ) -> dict[str, Any]:
     """
     Comprehensive avatar validation for VR platforms.
@@ -47,33 +54,42 @@ def validate_avatar(
         check_rigging: Whether to validate bone structure and rigging
         check_transforms: Whether to check for unapplied transforms
         check_textures: Whether to validate texture requirements
+        object_name: Mesh to check; empty means the active object
 
     Returns:
         Validation report with status, issues, and statistics
 
     Raises:
-        BlenderValidationError: If validation cannot be performed
+        RuntimeError: If validation cannot be performed
     """
     logger.info(f"Validating avatar for {target_platform} platform")
 
     try:
         # Get the validation function based on platform
         if target_platform.lower() == "vrchat":
-            return _validate_vrchat_avatar(check_materials, check_rigging, check_transforms, check_textures)
+            return await _validate_vrchat_avatar(
+                check_materials, check_rigging, check_transforms, check_textures, object_name
+            )
         elif target_platform.lower() == "resonite":
-            return _validate_resonite_avatar(check_materials, check_rigging, check_transforms, check_textures)
+            return await _validate_resonite_avatar(
+                check_materials, check_rigging, check_transforms, check_textures, object_name
+            )
         elif target_platform.lower() == "unity":
-            return _validate_unity_avatar(check_materials, check_rigging, check_transforms, check_textures)
+            return await _validate_unity_avatar(
+                check_materials, check_rigging, check_transforms, check_textures, object_name
+            )
         else:
-            return _validate_generic_model(check_materials, check_rigging, check_transforms, check_textures)
+            return await _validate_generic_model(
+                check_materials, check_rigging, check_transforms, check_textures, object_name
+            )
 
     except Exception as e:
         logger.error(f"Avatar validation failed: {e}")
-        raise BlenderValidationError(f"Failed to validate avatar: {e!s}") from e
+        raise RuntimeError(f"Failed to validate avatar: {e!s}") from e
 
 
-def _validate_vrchat_avatar(
-    check_materials: bool, check_rigging: bool, check_transforms: bool, check_textures: bool
+async def _validate_vrchat_avatar(
+    check_materials: bool, check_rigging: bool, check_transforms: bool, check_textures: bool, object_name: str
 ) -> dict[str, Any]:
     """VRChat-specific avatar validation."""
     report = {
@@ -85,7 +101,7 @@ def _validate_vrchat_avatar(
     }
 
     # Polycount validation (VRChat limits)
-    polycount_result = _validate_polycount(70000, 20000)  # PC: 70k, Quest: 20k
+    polycount_result = await _validate_polycount(70000, 20000, object_name=object_name)  # PC: 70k, Quest: 20k
     report["stats"].update(polycount_result["stats"])
 
     if polycount_result["status"] != "PASS":
@@ -94,7 +110,7 @@ def _validate_vrchat_avatar(
 
     # Material validation
     if check_materials:
-        materials_result = _validate_materials(8)  # VRChat prefers < 8 materials
+        materials_result = await _validate_materials(8, object_name=object_name)  # VRChat prefers < 8 materials
         report["stats"].update(materials_result["stats"])
 
         if materials_result["status"] != "PASS":
@@ -103,7 +119,7 @@ def _validate_vrchat_avatar(
 
     # Rigging validation
     if check_rigging:
-        rigging_result = _validate_rigging(256)  # VRChat bone limit
+        rigging_result = await _validate_rigging(256, object_name=object_name)  # VRChat bone limit
         report["stats"].update(rigging_result["stats"])
 
         if rigging_result["status"] != "PASS":
@@ -112,14 +128,14 @@ def _validate_vrchat_avatar(
 
     # Transform validation
     if check_transforms:
-        transform_result = _validate_transforms()
+        transform_result = await _validate_transforms(object_name)
         if transform_result["status"] != "PASS":
             report["status"] = "CRITICAL"
             report["issues"].extend(transform_result["issues"])
 
     # Texture validation
     if check_textures:
-        texture_result = _validate_textures()
+        texture_result = await _validate_textures(object_name)
         report["stats"].update(texture_result["stats"])
 
         if texture_result["status"] != "PASS":
@@ -136,8 +152,8 @@ def _validate_vrchat_avatar(
     return report
 
 
-def _validate_resonite_avatar(
-    check_materials: bool, check_rigging: bool, check_transforms: bool, check_textures: bool
+async def _validate_resonite_avatar(
+    check_materials: bool, check_rigging: bool, check_transforms: bool, check_textures: bool, object_name: str
 ) -> dict[str, Any]:
     """Resonite-specific avatar validation."""
     report = {
@@ -149,7 +165,7 @@ def _validate_resonite_avatar(
     }
 
     # Resonite is more lenient but still has practical limits
-    polycount_result = _validate_polycount(100000, 50000)
+    polycount_result = await _validate_polycount(100000, 50000, object_name=object_name)
     report["stats"].update(polycount_result["stats"])
 
     if polycount_result["status"] != "PASS":
@@ -158,7 +174,7 @@ def _validate_resonite_avatar(
 
     # Resonite supports more materials but performance matters
     if check_materials:
-        materials_result = _validate_materials(16)
+        materials_result = await _validate_materials(16, object_name=object_name)
         report["stats"].update(materials_result["stats"])
 
         if materials_result["status"] != "PASS":
@@ -167,7 +183,7 @@ def _validate_resonite_avatar(
 
     # Rigging (Resonite uses similar humanoid standards)
     if check_rigging:
-        rigging_result = _validate_rigging(256)
+        rigging_result = await _validate_rigging(256, object_name=object_name)
         report["stats"].update(rigging_result["stats"])
 
         if rigging_result["status"] != "PASS":
@@ -176,14 +192,14 @@ def _validate_resonite_avatar(
 
     # Transform validation (critical for Resonite)
     if check_transforms:
-        transform_result = _validate_transforms()
+        transform_result = await _validate_transforms(object_name)
         if transform_result["status"] != "PASS":
             report["status"] = "CRITICAL"
             report["issues"].extend(transform_result["issues"])
 
     # Texture validation
     if check_textures:
-        texture_result = _validate_textures()
+        texture_result = await _validate_textures(object_name)
         report["stats"].update(texture_result["stats"])
 
         if texture_result["status"] != "PASS":
@@ -193,8 +209,8 @@ def _validate_resonite_avatar(
     return report
 
 
-def _validate_unity_avatar(
-    check_materials: bool, check_rigging: bool, check_transforms: bool, check_textures: bool
+async def _validate_unity_avatar(
+    check_materials: bool, check_rigging: bool, check_transforms: bool, check_textures: bool, object_name: str
 ) -> dict[str, Any]:
     """Unity-specific avatar validation."""
     report = {
@@ -206,7 +222,7 @@ def _validate_unity_avatar(
     }
 
     # Unity has higher limits but mobile considerations
-    polycount_result = _validate_polycount(30000, 15000)  # Mobile vs PC
+    polycount_result = await _validate_polycount(30000, 15000, object_name=object_name)  # Mobile vs PC
     report["stats"].update(polycount_result["stats"])
 
     if polycount_result["status"] != "PASS":
@@ -215,7 +231,7 @@ def _validate_unity_avatar(
 
     # Materials
     if check_materials:
-        materials_result = _validate_materials(4)  # Mobile optimization
+        materials_result = await _validate_materials(4, object_name=object_name)  # Mobile optimization
         report["stats"].update(materials_result["stats"])
 
         if materials_result["status"] != "PASS":
@@ -224,7 +240,7 @@ def _validate_unity_avatar(
 
     # Rigging
     if check_rigging:
-        rigging_result = _validate_rigging(256)
+        rigging_result = await _validate_rigging(256, object_name=object_name)
         report["stats"].update(rigging_result["stats"])
 
         if rigging_result["status"] != "PASS":
@@ -233,7 +249,7 @@ def _validate_unity_avatar(
 
     # Transforms
     if check_transforms:
-        transform_result = _validate_transforms()
+        transform_result = await _validate_transforms(object_name)
         if transform_result["status"] != "PASS":
             report["status"] = "CRITICAL"
             report["issues"].extend(transform_result["issues"])
@@ -241,8 +257,8 @@ def _validate_unity_avatar(
     return report
 
 
-def _validate_generic_model(
-    check_materials: bool, check_rigging: bool, check_transforms: bool, check_textures: bool
+async def _validate_generic_model(
+    check_materials: bool, check_rigging: bool, check_transforms: bool, check_textures: bool, object_name: str
 ) -> dict[str, Any]:
     """Generic 3D model validation."""
     report = {
@@ -254,7 +270,7 @@ def _validate_generic_model(
     }
 
     # Basic polycount check
-    polycount_result = _validate_polycount(50000, 25000)
+    polycount_result = await _validate_polycount(50000, 25000, object_name=object_name)
     report["stats"].update(polycount_result["stats"])
 
     if polycount_result["status"] != "PASS":
@@ -263,7 +279,7 @@ def _validate_generic_model(
 
     # Materials
     if check_materials:
-        materials_result = _validate_materials(8)
+        materials_result = await _validate_materials(8, object_name=object_name)
         report["stats"].update(materials_result["stats"])
 
         if materials_result["status"] != "PASS":
@@ -272,7 +288,7 @@ def _validate_generic_model(
 
     # Transforms
     if check_transforms:
-        transform_result = _validate_transforms()
+        transform_result = await _validate_transforms(object_name)
         if transform_result["status"] != "PASS":
             report["status"] = "CRITICAL"
             report["issues"].extend(transform_result["issues"])
@@ -280,7 +296,7 @@ def _validate_generic_model(
     return report
 
 
-def _validate_polycount(pc_limit: int, mobile_limit: int | None = None) -> dict[str, Any]:
+async def _validate_polycount(pc_limit: int, mobile_limit: int | None = None, object_name: str = "") -> dict[str, Any]:
     """Validate polycount against platform limits."""
     result = {"status": "PASS", "issues": [], "stats": {}}
 
@@ -291,13 +307,12 @@ import bpy
 # Get active object
 obj = bpy.context.active_object
 if not obj or obj.type != 'MESH':
-    print("ERROR: No active mesh object selected")
-    exit(1)
+    raise RuntimeError("Mesh object not found (pass object_name, or select a mesh)")
 
 # Calculate triangle count
 depsgraph = bpy.context.evaluated_depsgraph_get()
 mesh_eval = obj.evaluated_get(depsgraph).to_mesh()
-tri_count = len(mesh_eval.polygons)
+tri_count = sum(len(p.vertices) - 2 for p in mesh_eval.polygons)
 
 print(f"TRIANGLES: {{tri_count}}")
 
@@ -305,11 +320,12 @@ print(f"TRIANGLES: {{tri_count}}")
 if tri_count > {pc_limit}:
     print(f"WARNING: High polycount: {{tri_count:,}} triangles (PC limit: {pc_limit:,})")
 
-if {mobile_limit} is not None and tri_count > {mobile_limit}:
-    print(f"FAIL: Excessive polycount: {{tri_count:,}} triangles (Mobile limit: {mobile_limit:,})")
+mobile_limit = {mobile_limit}
+if mobile_limit is not None and tri_count > mobile_limit:
+    print(f"FAIL: Excessive polycount: {{tri_count:,}} triangles (Mobile limit: {{mobile_limit:,}})")
 """
 
-        output = await _executor.execute_script(script)
+        output = await _executor.execute_script(_for_object(script, object_name))
         lines = output.strip().split("\n")
 
         for line in lines:
@@ -332,7 +348,7 @@ if {mobile_limit} is not None and tri_count > {mobile_limit}:
     return result
 
 
-def _validate_materials(max_materials: int) -> dict[str, Any]:
+async def _validate_materials(max_materials: int, object_name: str = "") -> dict[str, Any]:
     """Validate material count and complexity."""
     result = {"status": "PASS", "issues": [], "stats": {}}
 
@@ -342,8 +358,7 @@ import bpy
 
 obj = bpy.context.active_object
 if not obj or obj.type != 'MESH':
-    print("ERROR: No active mesh object selected")
-    exit(1)
+    raise RuntimeError("Mesh object not found (pass object_name, or select a mesh)")
 
 mat_count = len(obj.material_slots)
 print(f"MATERIALS: {{mat_count}}")
@@ -357,7 +372,7 @@ if empty_slots > 0:
     print(f"WARNING: Missing materials: {{empty_slots}} empty material slots")
 """
 
-        output = await _executor.execute_script(script)
+        output = await _executor.execute_script(_for_object(script, object_name))
         lines = output.strip().split("\n")
 
         for line in lines:
@@ -377,7 +392,7 @@ if empty_slots > 0:
     return result
 
 
-def _validate_rigging(max_bones: int) -> dict[str, Any]:
+async def _validate_rigging(max_bones: int, object_name: str = "") -> dict[str, Any]:
     """Validate rigging and bone structure."""
     result = {"status": "PASS", "issues": [], "stats": {}}
 
@@ -387,8 +402,7 @@ import bpy
 
 obj = bpy.context.active_object
 if not obj:
-    print("ERROR: No active object selected")
-    exit(1)
+    raise RuntimeError("Object not found (pass object_name, or select one)")
 
 # Find armature
 armature = obj.find_armature()
@@ -414,7 +428,7 @@ else:
         print(f"WARNING: Missing standard bones: {{', '.join(missing_bones)}}")
 """
 
-        output = await _executor.execute_script(script)
+        output = await _executor.execute_script(_for_object(script, object_name))
         lines = output.strip().split("\n")
 
         for line in lines:
@@ -439,7 +453,7 @@ else:
     return result
 
 
-def _validate_transforms() -> dict[str, Any]:
+async def _validate_transforms(object_name: str = "") -> dict[str, Any]:
     """Validate that transforms are applied correctly."""
     result = {"status": "PASS", "issues": []}
 
@@ -449,8 +463,7 @@ import bpy
 
 obj = bpy.context.active_object
 if not obj:
-    print("ERROR: No active object selected")
-    exit(1)
+    raise RuntimeError("Object not found (pass object_name, or select one)")
 
 # Check for unapplied scale
 scale_issues = []
@@ -475,7 +488,7 @@ if rotation_issues:
         print(f"  Rotation {issue}")
 """
 
-        output = await _executor.execute_script(script)
+        output = await _executor.execute_script(_for_object(script, object_name))
         lines = output.strip().split("\n")
 
         for line in lines:
@@ -498,7 +511,7 @@ if rotation_issues:
     return result
 
 
-def _validate_textures() -> dict[str, Any]:
+async def _validate_textures(object_name: str = "") -> dict[str, Any]:
     """Validate texture requirements."""
     result = {"status": "PASS", "issues": [], "stats": {}}
 
@@ -508,8 +521,7 @@ import bpy
 
 obj = bpy.context.active_object
 if not obj or obj.type != 'MESH':
-    print("ERROR: No active mesh object selected")
-    exit(1)
+    raise RuntimeError("Mesh object not found (pass object_name, or select a mesh)")
 
 total_textures = 0
 missing_textures = 0
@@ -536,7 +548,7 @@ if missing_textures > 0:
     print(f"WARNING: Missing texture references: {missing_textures} image nodes without images")
 """
 
-        output = await _executor.execute_script(script)
+        output = await _executor.execute_script(_for_object(script, object_name))
         lines = output.strip().split("\n")
 
         for line in lines:

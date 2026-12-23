@@ -56,7 +56,7 @@ def _register_uv_tools():
         """
         from blender_mcp.handlers.uv_handler import (
             get_uv_info,
-            project_from_view,
+            project_shape,
             reset_uvs,
             unwrap,
         )
@@ -70,22 +70,22 @@ def _register_uv_tools():
             elif operation == "smart_project":
                 if not object_name:
                     return "object_name parameter required"
-                return await project_from_view(object_name=object_name, project_type="SMART_UV", margin=margin)
+                return await unwrap(object_name=object_name, method="SMART", margin=margin)
 
             elif operation == "cube_project":
                 if not object_name:
                     return "object_name parameter required"
-                return await project_from_view(object_name=object_name, project_type="CUBE", margin=margin)
+                return await project_shape(object_name=object_name, shape="CUBE")
 
             elif operation == "cylinder_project":
                 if not object_name:
                     return "object_name parameter required"
-                return await project_from_view(object_name=object_name, project_type="CYLINDER", margin=margin)
+                return await project_shape(object_name=object_name, shape="CYLINDER")
 
             elif operation == "sphere_project":
                 if not object_name:
                     return "object_name parameter required"
-                return await project_from_view(object_name=object_name, project_type="SPHERE", margin=margin)
+                return await project_shape(object_name=object_name, shape="SPHERE")
 
             elif operation == "reset_uvs":
                 if not object_name:

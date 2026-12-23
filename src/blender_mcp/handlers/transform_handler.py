@@ -1,6 +1,7 @@
 """Transform operations handler for Blender MCP."""
 
 import logging
+import math
 from enum import StrEnum
 from typing import Any
 
@@ -44,16 +45,25 @@ async def set_transform(
         object_names = [object_names]
 
     relative = kwargs.get("relative", False)
-    kwargs.get("as_euler", False)
+    default = 1 if transform_type == TransformType.SCALE else 0
+    if isinstance(values, dict):
+        values = [values.get(axis, default) for axis in "xyz"]
 
-    # Process values based on transform type
     if transform_type == TransformType.TRANSLATE:
-        if isinstance(values, dict):
-            values = [values.get("x", 0), values.get("y", 0), values.get("z", 0)]
-        values_str = f"Vector({values})"
-        op = f"obj.location = {values_str} if not {relative} else obj.location + {values_str}"
+        op = f"obj.location = Vector({values})" + (" + obj.location" if relative else "")
+    elif transform_type == TransformType.SCALE:
+        op = f"obj.scale = Vector({values})" + (" * obj.scale" if relative else "")
+    elif transform_type == TransformType.ROTATE:  # values are degrees
+        turn = f"Euler({[math.radians(v) for v in values]}).to_matrix()"
+        current = "obj.matrix_basis.to_euler().to_matrix()"
+        if relative:
+            turn = f"{current} @ {turn}" if space == TransformSpace.LOCAL else f"{turn} @ {current}"
+        op = f"new = ({turn}).to_euler(); obj.rotation_mode = 'XYZ'; obj.rotation_euler = new"
+    else:
+        return {"status": "ERROR", "error": f"Unknown transform type: {transform_type}"}
 
     script = f"""
+import math
 from mathutils import Vector, Matrix, Quaternion, Euler
 
 def set_transform():
@@ -71,11 +81,14 @@ def set_transform():
             results[name] = {{
                 "status": "SUCCESS",
                 "previous_location": prev_loc,
-                "new_location": tuple(obj.location)
+                "new_location": tuple(obj.location),
+                "rotation_degrees": [round(math.degrees(a), 4) for a in obj.rotation_euler],
+                "scale": tuple(obj.scale)
             }}
         except Exception as e:
             results[name] = {{"status": "ERROR", "error": str(e)}}
-    return results
+    failed = any(r["status"] == "ERROR" for r in results.values())
+    return {{"status": "ERROR" if failed else "SUCCESS", "objects": results}}
 
 try:
     result = set_transform()
@@ -131,7 +144,8 @@ def apply_transform():
             results[name] = {{"status": "SUCCESS"}}
         except Exception as e:
             results[name] = {{"status": "ERROR", "error": str(e)}}
-    return results
+    failed = any(r["status"] == "ERROR" for r in results.values())
+    return {{"status": "ERROR" if failed else "SUCCESS", "objects": results}}
 
 try:
     result = apply_transform()

@@ -135,11 +135,7 @@ def _register_transform_tools():
                 )
 
             elif operation == "apply_transform":
-                if isinstance(object_names, list):
-                    object_names = object_names[0] if object_names else ""
-                if not object_names:
-                    return "object_names parameter required for apply_transform"
-                return await apply_transform(object_name=object_names)
+                return await apply_transform(object_names=obj_list)
 
             elif operation == "reset_transform":
                 # Reset all transforms to identity

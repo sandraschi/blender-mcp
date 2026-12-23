@@ -75,9 +75,8 @@ def unwrap_mesh():
         if '{method}' == 'SMART':
             bpy.ops.uv.smart_project(
                 angle_limit={seam_margin * (3.14159265359 / 180.0)},
-                margin={margin},
-                correct_aspect={str(correct_aspect).lower()},
-                use_subsurf_data={str(use_subsurf_data).lower()}
+                island_margin={margin},
+                correct_aspect={str(correct_aspect).lower()}
             )
         elif '{method}' == 'ANGLE_BASED':
             bpy.ops.uv.unwrap(
@@ -130,6 +129,37 @@ except Exception as e:
         return script_result(output)
     except Exception as e:
         logger.error(f"Failed to unwrap UVs: {e!s}")
+        return {"status": "ERROR", "error": str(e)}
+
+
+@blender_operation("project_shape", log_args=True)
+async def project_shape(object_name: str, shape: str) -> dict[str, Any]:
+    """Project UVs from a CUBE, CYLINDER or SPHERE around the object."""
+    operator = {
+        "CUBE": "cube_project(scale_to_bounds=True)",
+        "CYLINDER": "cylinder_project(direction='ALIGN_TO_OBJECT', scale_to_bounds=True)",
+        "SPHERE": "sphere_project(direction='ALIGN_TO_OBJECT', scale_to_bounds=True)",
+    }[shape]
+    script = f"""
+obj = bpy.data.objects.get({object_name!r})
+if not obj or obj.type != 'MESH':
+    print(str({{"status": "ERROR", "error": "Mesh object not found"}}))
+else:
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    try:
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.{operator}
+        print(str({{"status": "SUCCESS", "object": obj.name, "projection": {shape!r}}}))
+    except Exception as e:
+        print(str({{"status": "ERROR", "error": str(e)}}))
+    finally:
+        bpy.ops.object.mode_set(mode='OBJECT')
+"""
+    try:
+        return script_result(await _executor.execute_script(script))
+    except Exception as e:
+        logger.error(f"Failed to project UVs: {e!s}")
         return {"status": "ERROR", "error": str(e)}
 
 
