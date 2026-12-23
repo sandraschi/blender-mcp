@@ -19,7 +19,7 @@ from blender_mcp.compat import *
 
 # Import Context from FastMCP for sampling operations
 try:
-    from fastmcp.types import Context
+    from fastmcp import Context
 except ImportError:
     # Fallback for different FastMCP versions
     from typing import Any as Context
@@ -427,19 +427,12 @@ Return ONLY the Python code block, no explanations."""
 
     try:
         sampling_result = await ctx.sample(
-            content=prompt,
-            metadata={
-                "type": "script_generation",
-                "description": description,
-                "complexity": complexity,
-                "style_preset": style_preset,
-                "context": context_info,
-            },
+            messages=prompt,
             max_tokens=4000,
             temperature=0.3,
         )
 
-        script_content = _extract_python_code(sampling_result.content)
+        script_content = _extract_python_code(sampling_result.text or "")
 
         if not script_content:
             return {
@@ -477,13 +470,12 @@ Return ONLY the corrected Python code block.
 
     try:
         refinement_result = await ctx.sample(
-            content=refinement_prompt,
-            metadata={"type": "script_refinement", "error": error_message},
+            messages=refinement_prompt,
             max_tokens=3000,
             temperature=0.2,
         )
 
-        script_content = _extract_python_code(refinement_result.content)
+        script_content = _extract_python_code(refinement_result.text or "")
 
         return {"success": bool(script_content), "script": script_content or "", "refined": True}
 

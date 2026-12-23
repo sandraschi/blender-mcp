@@ -90,11 +90,11 @@ class TestConstructAndSave:
             "session_required": False,
         }
 
-        mock_ctx = MagicMock()
-
         with (
-            patch("blender_mcp.tools.repository_tools._construct_object", AsyncMock(return_value=construct_result)),
-            patch("blender_mcp.tools.repository_tools._save_object", AsyncMock(return_value=save_result)),
+            patch(
+                "blender_mcp.tools.repository_tools._construct_object", AsyncMock(return_value=construct_result)
+            ) as construct,
+            patch("blender_mcp.tools.repository_tools._save_object", AsyncMock(return_value=save_result)) as save,
         ):
             # Trigger via the registered tool
             from blender_mcp.app import get_app
@@ -104,19 +104,14 @@ class TestConstructAndSave:
             await app.call_tool(
                 "manage_object_construction",
                 {
-                    "ctx": mock_ctx,
                     "operation": "construct_and_save",
                     "description": "a robot",
                     "name": "MyRobot",
                 },
             )
 
-        # The tool was called and both sub-operations should have been invoked
-        # (We patched at module level so let's just check the result structure)
-        # Since we can't easily assert mock calls through the tool bridge,
-        # test the logic at function level instead
-        assert construct_result["success"] is True
-        assert save_result["object_id"] == "abc123"
+        construct.assert_awaited_once()
+        save.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_construct_and_save_short_circuits_on_construct_fail(self):
@@ -222,7 +217,7 @@ class TestConstructObjectModelDump:
         """Ensure _construct_object returns dict (not pydantic model) for validation_results."""
         mock_ctx = MagicMock()
         sampling_result = MagicMock()
-        sampling_result.content = "```python\nimport bpy\nbpy.ops.mesh.primitive_cube_add()\nobj=bpy.context.active_object\nobj.name='X'\ntry:\n    pass\nexcept:\n    pass\n```"
+        sampling_result.text = "```python\nimport bpy\nbpy.ops.mesh.primitive_cube_add()\nobj=bpy.context.active_object\nobj.name='X'\ntry:\n    pass\nexcept:\n    pass\n```"
         mock_ctx.sample = AsyncMock(return_value=sampling_result)
 
         objects = ["X", "Cube"]

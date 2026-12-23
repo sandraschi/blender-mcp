@@ -265,7 +265,7 @@ class TestGenerateConstructionScript:
     async def test_success(self):
         mock_ctx = MagicMock()
         sampling_result = MagicMock()
-        sampling_result.content = "```python\nimport bpy\nbpy.ops.mesh.primitive_cube_add()\n```"
+        sampling_result.text = "```python\nimport bpy\nbpy.ops.mesh.primitive_cube_add()\n```"
         mock_ctx.sample = AsyncMock(return_value=sampling_result)
 
         from blender_mcp.tools.construct_tools import _generate_construction_script
@@ -276,7 +276,7 @@ class TestGenerateConstructionScript:
         assert "primitive_cube_add" in result["script"]
         # Verify the full prompt was sent (not the old empty string)
         call_args = mock_ctx.sample.call_args
-        prompt = call_args[1].get("content") or call_args[0][0]
+        prompt = call_args[1].get("messages") or call_args[0][0]
         assert "red cube" in prompt
         assert "RedCube" in prompt
         assert "simple" in prompt
@@ -285,7 +285,7 @@ class TestGenerateConstructionScript:
     async def test_no_code_in_response(self):
         mock_ctx = MagicMock()
         sampling_result = MagicMock()
-        sampling_result.content = "I cannot help with that."
+        sampling_result.text = "I cannot help with that."
         mock_ctx.sample = AsyncMock(return_value=sampling_result)
 
         from blender_mcp.tools.construct_tools import _generate_construction_script
@@ -311,7 +311,7 @@ class TestGenerateConstructionScript:
     async def test_style_preset_in_prompt(self):
         mock_ctx = MagicMock()
         sampling_result = MagicMock()
-        sampling_result.content = "```python\nimport bpy\nbpy.ops.mesh.primitive_sphere_add()\n```"
+        sampling_result.text = "```python\nimport bpy\nbpy.ops.mesh.primitive_sphere_add()\n```"
         mock_ctx.sample = AsyncMock(return_value=sampling_result)
 
         from blender_mcp.tools.construct_tools import _generate_construction_script
@@ -319,7 +319,7 @@ class TestGenerateConstructionScript:
         await _generate_construction_script(mock_ctx, "a sphere", "MySphere", "standard", "scifi", {}, 3)
 
         call_args = mock_ctx.sample.call_args
-        prompt = call_args[1].get("content") or call_args[0][0]
+        prompt = call_args[1].get("messages") or call_args[0][0]
         assert "scifi" in prompt
 
 

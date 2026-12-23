@@ -74,7 +74,7 @@ def mock_ctx():
     """Mock FastMCP Context that returns an empty sampling result."""
     ctx = MagicMock()
     sample_result = MagicMock()
-    sample_result.content = ""
+    sample_result.text = ""
     ctx.sample = AsyncMock(return_value=sample_result)
     return ctx
 

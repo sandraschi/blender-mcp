@@ -33,7 +33,7 @@ from .construct_tools import (
 
 # Import Context from FastMCP for sampling operations
 try:
-    from fastmcp.types import Context
+    from fastmcp import Context
 except ImportError:
     from typing import Any as Context  # type: ignore[assignment]
 
@@ -1158,26 +1158,20 @@ async def _modify_object(
     # Sample modification script
     try:
         sampling_result = await ctx.sample(
-            content=(
+            messages=(
                 f"Modify the Blender object '{object_name}'.\n"
                 f"Requested change: {modification_description}\n\n"
                 f"Original script (first 500 chars):\n{original_script[:500]}\n\n"
                 "Generate a complete, corrected Blender Python script that applies the modification. "
                 "Return ONLY the Python code block."
             ),
-            metadata={
-                "type": "script_modification",
-                "original_script": original_script[:500],
-                "modification_request": modification_description,
-                "object_name": object_name,
-            },
             max_tokens=2500,
             temperature=0.3,
         )
     except Exception as e:
         return {"success": False, "message": f"Sampling failed: {e}"}
 
-    modified_script = _extract_python_code(sampling_result.content)
+    modified_script = _extract_python_code(sampling_result.text or "")
     if not modified_script:
         return {"success": False, "message": "LLM did not return a Python code block"}
 
