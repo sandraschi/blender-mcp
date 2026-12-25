@@ -8,7 +8,10 @@
 ### Changed
 - Skills live in `src/blender_mcp/skills/`, so the wheel, the installer and the `.mcpb` contain them.
 - `blender_workflow` warns when no Blender window is open, because its steps then share nothing.
-
+- `blender_workflow` stops at a step whose tool returned an error, and reports `success: false`. It
+  used to count such steps as done. With `stop_on_error=False` the reply lists `failed_steps`.
+- `blender_help` reads the registered tools. Its old hand-written list named tools that do not exist.
+- `blender_particles`: `set_particle_physics` is no longer listed; it never existed.
 ### Fixed
 - **Skills page was always empty**: `/api/skills` and `/api/skills/{name}` used a FastMCP attribute
   that no longer exists.
@@ -22,7 +25,11 @@
 - **`blender_modifiers`**: `get_modifiers` always returned an empty list.
 - **`blender_validation`**: checks crashed or ignored `object_name`; triangle counts were wrong.
 - **`blender_scene`**: `setup_lighting` reported an error after adding the light.
-- **`blender_import`**: `link_asset` crashed. **`blender_particles`**: hair and others failed on import.- **Metrics server no longer listens on the network**: with the `monitoring` extra installed, port 9091
+- **`blender_import`**: `link_asset` crashed. **`blender_particles`**: hair and others failed on import.
+- **`blender_particles`**: count, frames and size were ignored; baking never found a system; the fire
+  effect used a modifier Blender has removed. `create_water_effect` and `control_emission` were
+  documented but missing, and now work.
+- **`blender_workflow`**: the `vrm_import` template cleared the scene and imported nothing.- **Metrics server no longer listens on the network**: with the `monitoring` extra installed, port 9091
   was open on all interfaces, which makes Windows Firewall prompt. It now uses `127.0.0.1`; set
   `PROMETHEUS_HOST=0.0.0.0` to open it (the Docker image does).
 

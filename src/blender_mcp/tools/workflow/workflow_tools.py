@@ -7,6 +7,7 @@ and enabling complex workflows to be saved and reused.
 
 import json
 import logging
+import re
 from typing import Any, Literal
 
 from blender_mcp.app import get_app
@@ -48,10 +49,10 @@ WORKFLOW_TEMPLATES = {
         ],
     },
     "vrm_import": {
-        "description": "Import VRM and prepare for animation",
+        "description": "Clear the scene and import a VRM file (params: filepath)",
         "steps": [
             {"tool": "blender_scene", "operation": "clear_scene"},
-            # Note: filepath must be provided via params
+            {"tool": "blender_import", "operation": "import_vrm", "filepath": ""},
         ],
     },
     "simple_scene": {
@@ -64,6 +65,27 @@ WORKFLOW_TEMPLATES = {
         ],
     },
 }
+
+
+_ERROR_TEXT = re.compile(r"(Error\b|Unknown \w+|Failed\b|\w+( or \w+)* (parameters? )?required\b)")
+
+
+def step_error(result: Any) -> str | None:
+    """Return the error a tool reported in its result, or None. Most tools return errors instead of raising."""
+    if isinstance(result, str):
+        text = result.strip()
+        if text.startswith("{"):
+            try:
+                result = json.loads(text)
+            except ValueError:
+                return None
+        elif _ERROR_TEXT.match(text) or "**Status:** ERROR" in text:
+            return text
+    if isinstance(result, dict) and (
+        result.get("success") is False or str(result.get("status", "")).upper() in ("ERROR", "FAILED")
+    ):
+        return str(result.get("error") or result.get("message") or result)
+    return None
 
 
 def _register_workflow_tools():
@@ -113,7 +135,7 @@ def _register_workflow_tools():
             template: Name of predefined template to use (for execute)
             params: Parameters to override in template steps
             template_name: Template name (for get_template)
-            stop_on_error: Stop execution on first error (default: True)
+            stop_on_error: Stop at the first step that fails or whose tool reports an error (default: True)
 
         Returns:
             Execution results or template information
@@ -174,8 +196,10 @@ def _register_workflow_tools():
                 if params:
                     for step in workflow_steps:
                         for key, value in params.items():
-                            if key in step or key in ["name", "object_name", "filepath"]:
+                            if key in step:
                                 step[key] = value
+                if any(step.get("filepath") == "" for step in workflow_steps):
+                    return f"Error: template '{template}' needs params={{'filepath': ...}}"
             elif steps:
                 workflow_steps = steps
             else:
@@ -184,6 +208,18 @@ def _register_workflow_tools():
             # Execute steps
             results = []
             variables = {}  # Store named results
+            failed_steps: list[int] = []
+
+            async def finish(**failure: Any) -> str:
+                reply = {"success": not failed_steps, **failure, "steps_executed": len(results), "results": results}
+                if failed_steps and not failure:
+                    reply["failed_steps"] = failed_steps
+                if not await live_session_available():
+                    reply["warning"] = (
+                        "No Blender window is open, so each step ran in its own empty scene and nothing was kept. "
+                        'Call blender_session(operation="start") first, or do the whole job in one script_execute.'
+                    )
+                return json.dumps(reply, indent=2, default=str)
 
             for i, step in enumerate(workflow_steps):
                 step_num = i + 1
@@ -194,8 +230,9 @@ def _register_workflow_tools():
 
                 if not tool_name or not tool_operation:
                     error = f"Step {step_num}: Missing 'tool' or 'operation'"
+                    failed_steps.append(step_num)
                     if stop_on_error:
-                        return json.dumps({"success": False, "error": error, "step": step_num, "results": results})
+                        return await finish(error=error, step=step_num)
                     results.append({"step": step_num, "error": error})
                     continue
 
@@ -234,18 +271,7 @@ def _register_workflow_tools():
                     tool_func = await app.get_tool(tool_name)
 
                     if not tool_func:
-                        error = f"Step {step_num}: Tool '{tool_name}' not found"
-                        if stop_on_error:
-                            return json.dumps(
-                                {
-                                    "success": False,
-                                    "error": error,
-                                    "step": step_num,
-                                    "results": results,
-                                }
-                            )
-                        results.append({"step": step_num, "error": error})
-                        continue
+                        raise LookupError(f"Tool '{tool_name}' not found")
 
                     # Execute the tool
                     logger.info(f"🔧 Workflow step {step_num}: {tool_name}.{tool_operation}")
@@ -256,6 +282,9 @@ def _register_workflow_tools():
                         result = await (tool_func.fn if hasattr(tool_func, "fn") else tool_func)(**step_params)
                     else:
                         result = await tool_func(**step_params)
+
+                    if problem := step_error(result):
+                        raise RuntimeError(f"{tool_name}({tool_operation}): {problem}")
 
                     # Store result
                     step_result = {
@@ -273,25 +302,12 @@ def _register_workflow_tools():
                 except Exception as e:
                     error = f"Step {step_num}: {e!s}"
                     logger.error(f"❌ Workflow error: {error}")
+                    failed_steps.append(step_num)
                     if stop_on_error:
-                        return json.dumps(
-                            {
-                                "success": False,
-                                "error": error,
-                                "step": step_num,
-                                "results": results,
-                            },
-                            indent=2,
-                        )
+                        return await finish(error=error, step=step_num)
                     results.append({"step": step_num, "error": error})
 
-            reply = {"success": True, "steps_executed": len(results), "results": results}
-            if not await live_session_available():
-                reply["warning"] = (
-                    "No Blender window is open, so each step ran in its own empty scene and nothing was kept. "
-                    'Call blender_session(operation="start") first, or do the whole job in one script_execute.'
-                )
-            return json.dumps(reply, indent=2)
+            return await finish()
 
         else:
             return f"Unknown operation: {operation}. Available: execute, list_templates, get_template"

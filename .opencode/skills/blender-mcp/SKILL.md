@@ -101,7 +101,7 @@ Portmanteau pattern: one tool + `operation=` enum, never 40 separate tools.
 - `blender_modifiers` (12) — `add_subsurf | add_bevel | add_mirror | add_solidify | add_array | add_boolean | add_decimate | add_displace | add_wave | remove_modifier | apply_modifier | get_modifiers`
 - `blender_sculpt` — remesh, dyntopo, detail flood fill
 - `blender_geometry_nodes` — node-group create, set inputs, execute
-- `blender_particles` (7) — `create_particle_system | create_hair_particles | create_fire_effect | create_water_effect | control_emission | bake_particles | set_particle_physics`
+- `blender_particles` (6): `create_particle_system | control_emission | create_hair_particles | create_fire_effect | create_water_effect | bake_particles`
 
 **Materials / textures / UV / shaders:**
 - `blender_materials` (7) — `create_fabric | create_metal | create_wood | create_glass | create_ceramic | assign_to_object | create_from_preset`

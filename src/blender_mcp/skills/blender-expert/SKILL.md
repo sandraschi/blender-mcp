@@ -58,6 +58,7 @@ Then look at the picture. A call that reports success is not proof that the resu
 | Keyframes, actions, shape keys, constraints | `blender_animation` |
 | Bones, IK, weights | `blender_rigging` |
 | Procedural node groups | `blender_geonodes` |
+| Particles, hair, fire, water | `blender_particles` |
 | Video editing | `blender_vse` |
 | Free models, textures, HDRIs | `manage_asset_library` |
 | Your own saved objects | `manage_object_repo` |

@@ -26,142 +26,76 @@ def _register_particle_tools():
         lifetime: float = 50.0,
         start_frame: int = 1,
         end_frame: int = 250,
-        emission_rate: int = 100,
+        emission_rate: int | None = None,
         particle_size: float = 0.05,
     ) -> dict[str, Any] | str:
         """
         Create and manage particle systems and effects.
 
         Supports multiple operations through the operation parameter:
-        - create_particle_system: Create basic particle system
-        - create_hair_particles: Create hair/fur particles
-        - create_fire_effect: Create fire/smoke particles
-        - create_water_effect: Create water/splash particles
-        - control_emission: Control particle emission settings
-        - bake_particles: Bake particle simulation
-        - set_particle_physics: Configure particle physics
+        - create_particle_system: Emit particles from the object
+        - control_emission: Change count, frames, lifetime and size of an existing emitter
+        - create_hair_particles: Grow hair on the object
+        - create_fire_effect: Make the object burn (flames and smoke, fluid simulation)
+        - create_water_effect: Pour water from the object (fluid simulation)
+        - bake_particles: Bake the object's emitter systems
+
+        Fire and water add a domain box around the object. They are computed while the
+        timeline plays, so play or render from start_frame on, not a single late frame.
 
         Args:
             operation: Particle operation type
-            object_name: Name of object to add particles to
+            object_name: Name of the object that emits, burns or pours (required)
             particle_count: Total number of particles
             lifetime: Lifetime of each particle in frames
-            start_frame: Frame when emission starts
-            end_frame: Frame when emission ends
-            emission_rate: Particles emitted per frame
+            start_frame: Frame when emission or simulation starts
+            end_frame: Frame when emission or simulation ends
+            emission_rate: Particles per frame; replaces particle_count when given
             particle_size: Size of individual particles
 
         Returns:
-            Success message with particle system details
+            Dict with status and the created or changed system
 
         ## Return Format
-        Standard string with operation result details
+        Dict with status SUCCESS or ERROR, plus details or an error text
 
         ## Examples
         ```python
         await call_tool("blender_particles", {"operation": "create_particle_system", "object_name": "Cube"})
         ```
         """
-        from blender_mcp.handlers.particle_handler import bake_particles, create_particle_system
+        from blender_mcp.handlers import particle_handler as handler
+
+        if not object_name:
+            return "object_name parameter required"
+        count = particle_count if emission_rate is None else emission_rate * max(1, end_frame - start_frame)
 
         try:
             if operation == "create_particle_system":
-                if not object_name:
-                    return "object_name parameter required"
-                return await create_particle_system(
+                return await handler.create_particle_system(
                     object_name=object_name,
-                    particle_count=particle_count,
+                    count=count,
                     lifetime=lifetime,
-                    start_frame=start_frame,
-                    end_frame=end_frame,
+                    frame_start=start_frame,
+                    frame_end=end_frame,
+                    size=particle_size,
                 )
-
-            elif operation == "bake_particles":
-                if not object_name:
-                    return "object_name parameter required"
-                return await bake_particles(object_name=object_name, start_frame=start_frame, end_frame=end_frame)
-
-            elif operation == "create_hair_particles":
-                if not object_name:
-                    return "object_name parameter required"
-                # Hair particles require specific setup
-                script = f"""
-import bpy
-
-# Find object
-obj = bpy.data.objects.get('{object_name}')
-if not obj:
-    logger.error(f"❌ Object '{object_name}' not found for particle system")
-else:
-    # Create particle system
-    bpy.ops.object.select_all(action='DESELECT')
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-
-    bpy.ops.object.particle_system_add()
-    psys = obj.particle_systems[-1]
-    psys.name = 'Hair'
-
-    # Configure for hair
-    settings = psys.settings
-    settings.type = 'HAIR'
-    settings.count = {particle_count}
-    settings.hair_length = 1.0
-    settings.emit_from = 'FACE'
-    settings.use_emit_random = False
-
-    print(f"Created hair particle system for '{object_name}'")
-"""
-                from blender_mcp.utils.blender_executor import get_blender_executor
-
-                executor = get_blender_executor()
-                await executor.execute_script(script)
-                return f"Created hair particle system on '{object_name}'"
-
-            elif operation == "create_fire_effect":
-                if not object_name:
-                    return "object_name parameter required"
-                # Create fire/smoke domain
-                script = f"""
-import bpy
-
-# Create smoke domain
-bpy.ops.object.empty_add(location=(0, 0, 0))
-domain = bpy.context.active_object
-domain.name = 'SmokeDomain'
-
-# Add smoke modifier
-bpy.ops.object.modifier_add(type='SMOKE')
-smoke_mod = domain.modifiers[-1]
-smoke_mod.smoke_type = 'DOMAIN'
-
-# Set domain size
-domain.scale = (2.0, 2.0, 2.0)
-
-# Create fire emitter
-bpy.ops.mesh.primitive_cube_add(location=(0, 0, -0.5))
-emitter = bpy.context.active_object
-emitter.name = 'FireEmitter'
-emitter.scale = (0.2, 0.2, 0.1)
-
-# Add smoke modifier to emitter
-bpy.ops.object.modifier_add(type='SMOKE')
-smoke_mod = emitter.modifiers[-1]
-smoke_mod.smoke_type = 'FLOW'
-smoke_mod.flow_settings.smoke_color = (0.8, 0.4, 0.1)  # Orange fire color
-smoke_mod.flow_settings.temperature = 1.0  # Hot fire
-
-print(f"Created fire particle effect for '{object_name}'")
-"""
-                from blender_mcp.utils.blender_executor import get_blender_executor
-
-                executor = get_blender_executor()
-                await executor.execute_script(script)
-                return "Created fire effect system"
-
-            else:
-                return f"Unknown particle operation: {operation}. Available: create_particle_system, create_hair_particles, create_fire_effect, bake_particles"
-
+            if operation == "control_emission":
+                return await handler.control_emission(
+                    object_name, count, start_frame, end_frame, lifetime, particle_size
+                )
+            if operation == "create_hair_particles":
+                return await handler.create_hair_particles(object_name, count)
+            if operation in ("create_fire_effect", "create_water_effect"):
+                return await handler.create_fluid_effect(
+                    object_name, operation == "create_water_effect", start_frame, end_frame
+                )
+            if operation == "bake_particles":
+                return await handler.bake_particles(object_name, frame_start=start_frame)
+            return (
+                f"Unknown particle operation: {operation}. Available: create_particle_system, control_emission, "
+                "create_hair_particles, create_fire_effect, create_water_effect, bake_particles"
+            )
         except Exception as e:
             return f"Error in particle operation '{operation}': {e!s}"
 
