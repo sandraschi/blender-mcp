@@ -88,8 +88,21 @@ fn free_port(_port: u16) -> bool {
     true
 }
 
-fn stop_managed_child(state: &BackendProcess) {
+/// Stops the backend with its whole process tree: the PyInstaller onefile exe is only a
+/// launcher, and killing it alone leaves the real server running (BUG-136).
+pub fn stop_managed_child(state: &BackendProcess) {
     if let Some(mut child) = state.0.lock().unwrap().take() {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // Before kill(): once the launcher is gone, /T cannot find the server through it.
+            let _ = Command::new("taskkill")
+                .args(["/F", "/T", "/PID", &child.id().to_string()])
+                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
         let _ = child.kill();
         let _ = child.wait();
     }

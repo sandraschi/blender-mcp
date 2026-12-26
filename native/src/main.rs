@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod backend;
-use backend::{spawn_backend, BackendProcess};
+use backend::{spawn_backend, stop_managed_child, BackendProcess};
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 
@@ -45,10 +45,7 @@ fn main() {
         .run(|app, event| {
             // Gate G: kill the backend on both Exit and ExitRequested
             if matches!(event, tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }) {
-                if let Some(mut child) = app.state::<BackendProcess>().0.lock().unwrap().take() {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                }
+                stop_managed_child(app.state::<BackendProcess>().inner());
             }
         });
 }
