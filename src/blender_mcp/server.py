@@ -90,6 +90,7 @@ from blender_mcp.app import app
 # ASGI app for uvicorn (webapp/start.ps1): uvicorn blender_mcp.server:asgi_app
 asgi_app = app.http_app()
 
+from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -299,22 +300,28 @@ from blender_mcp.projects.routes import routes as _project_routes
 asgi_app.router.routes.extend(_project_routes())
 
 # Backend-receipt oracle for the CUA smoke test
+from blender_mcp.origin_guard import OriginGuard
 from blender_mcp.request_log import RequestLogMiddleware, request_log_endpoint
 
 asgi_app.router.routes.append(Route("/api/v1/request-log", endpoint=request_log_endpoint, methods=["GET"]))
 asgi_app.add_middleware(RequestLogMiddleware)
 
+ALLOWED_ORIGINS = [
+    "http://127.0.0.1:10849",
+    "http://localhost:10849",
+    "http://goliath:10848",
+    "http://goliath:10849",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+]
+ALLOWED_ORIGIN_REGEX = r"https?://(?:[a-zA-Z0-9-]+\.ts\.net|.*?\.tail-[a-f0-9]+\.ts\.net|tauri\.localhost|localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|100\.\d{1,3}\.\d{1,3}\.\d{1,3})(?::\d+)?$|^tauri://localhost$"
+
+asgi_app.add_middleware(OriginGuard, allow_origins=ALLOWED_ORIGINS, allow_origin_regex=ALLOWED_ORIGIN_REGEX)
 asgi_app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://127.0.0.1:10849",
-        "http://localhost:10849",
-        "http://goliath:10849",
-        "http://tauri.localhost",
-        "https://tauri.localhost",
-        "tauri://localhost",
-    ],
-    allow_origin_regex=r"https?://(?:[a-zA-Z0-9-]+\.ts\.net|.*?\.tail-[a-f0-9]+\.ts\.net|tauri\.localhost|localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|100\.\d{1,3}\.\d{1,3}\.\d{1,3})(?::\d+)?$|^tauri://localhost$",
+    allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -431,7 +438,8 @@ def main_http(host="127.0.0.1", port=10849):
     logger.info(f"[HTTP] Starting Blender MCP server on {host}:{port}")
 
     try:
-        app.run(transport="http", host=host, port=port)
+        guard = Middleware(OriginGuard, allow_origins=ALLOWED_ORIGINS, allow_origin_regex=ALLOWED_ORIGIN_REGEX)
+        app.run(transport="http", host=host, port=port, middleware=[guard])
     except KeyboardInterrupt:
         logger.info("[HTTP] Server stopped by user")
     except Exception as e:

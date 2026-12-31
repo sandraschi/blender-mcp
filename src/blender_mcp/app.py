@@ -175,7 +175,6 @@ def _register_fleet_api(app):
     class LaunchRequest(BaseModel):
         repo_path: str
         port: int
-        env: Dict[str, str] = {}
 
     @app.custom_route("/api/v1/fleet/launch", methods=["POST"])
     async def launch_fleet_app(request: Request):
@@ -184,12 +183,19 @@ def _register_fleet_api(app):
             body = await request.json()
             req = LaunchRequest.model_validate(body)
 
-            launch_script = os.path.join(req.repo_path, "start.ps1")
+            # abspath, not resolve: a network path must be refused before anything contacts it
+            repo_path = Path(os.path.abspath(req.repo_path))
+            if not repo_path.is_relative_to(os.path.abspath(os.environ.get("FLEET_REPOS_ROOT", "D:/Dev/repos"))):
+                return JSONResponse({"error": f"Not a fleet repo: {req.repo_path}"}, status_code=403)
+            launch_script = str(repo_path / "start.ps1")
             if not os.path.exists(launch_script):
                 return JSONResponse({"error": f"Launch script not found: {launch_script}"}, status_code=404)
 
-            cmd = f'conhost --pwsh -c "powershell -ExecutionPolicy Bypass -File {launch_script}"'
-            subprocess.Popen(cmd, shell=True, cwd=req.repo_path, env={**os.environ, **req.env})
+            subprocess.Popen(
+                ["powershell.exe", "-ExecutionPolicy", "Bypass", "-File", launch_script],
+                cwd=repo_path,
+                creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
+            )
 
             return JSONResponse(
                 {

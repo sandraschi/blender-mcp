@@ -12,7 +12,12 @@
   used to count such steps as done. With `stop_on_error=False` the reply lists `failed_steps`.
 - `blender_help` reads the registered tools. Its old hand-written list named tools that do not exist.
 - `blender_particles`: `set_particle_physics` is no longer listed; it never existed.
+- `/api/v1/fleet/launch` only launches repos inside `FLEET_REPOS_ROOT` (default `D:/Dev/repos`) and no longer takes
+  environment variables from the request.
 ### Fixed
+- **Security: a web page in the browser could make this server act.** Requests that change something now get a 403 when
+  their `Origin` header names a site outside the CORS allow list. Before, a page could launch `start.ps1` from any
+  folder and queue Python scripts for Blender.
 - **Skills page was always empty**: `/api/skills` and `/api/skills/{name}` used a FastMCP attribute
   that no longer exists.
 - **`blender_workflow` and `blender_help` failed on every call** (missing `await`, bad import).
