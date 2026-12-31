@@ -6,8 +6,14 @@ Provides tools for rendering scenes, animations, and previews.
 
 import json
 
+try:
+    from fastmcp import Context
+except ImportError:  # pragma: no cover
+    from typing import Any as Context  # type: ignore[assignment]
+
 from blender_mcp.app import get_app
 from blender_mcp.compat import *
+from blender_mcp.progress import report_progress
 
 _READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 _MUTATING = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}
@@ -43,6 +49,7 @@ def _register_render_tools():
         elevation_deg: float = 25.0,
         camera_radius: float = 5.0,
         prefer_session: bool = True,
+        ctx: Context = None,
     ) -> str:
         """
         PORTMANTEAU PATTERN RATIONALE:
@@ -79,7 +86,9 @@ def _register_render_tools():
             setup_post_processing,
         )
 
+        await report_progress(ctx, 0, 3, f"Starting render operation: {operation}")
         try:
+            await report_progress(ctx, 1, 3, f"Executing render operation: {operation}")
             if operation == "screenshot_viewport":
                 if not output_path:
                     return json.dumps({"success": False, "error": "output_path is required"})
@@ -167,6 +176,8 @@ def _register_render_tools():
 
         except Exception as e:
             return f"Error in render operation '{operation}': {e!s}"
+        finally:
+            await report_progress(ctx, 3, 3, f"Finished render operation: {operation}")
 
 
 _register_render_tools()

@@ -28,6 +28,9 @@ You do **not** need to open Blender's UI.
 - **Live viewport** — install `addon/blender_bridge_addon.py` in Blender and use the
   `blender_session` start tool to watch the agent build.
   ([bridge guide](../INSTALL.md#optional-live-blender-viewport-bridge-addon))
+- **Other MCP clients** — VS Code / GitHub Copilot, Codex, Pendant (pi):
+  `blender-mcp --install-config --client <name>` writes the right file.
+  ([CLIENTS](CLIENTS.md))
 - **Web dashboard** — run `.\start.ps1` from the repo, open http://localhost:10848.
 - **Local LLM script generation** — point the dashboard Settings page at Ollama
   (`http://localhost:11434`) or LM Studio (`http://localhost:1234`).

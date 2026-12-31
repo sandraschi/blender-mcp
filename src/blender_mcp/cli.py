@@ -7,9 +7,29 @@ import logging
 import sys
 from pathlib import Path
 
-from blender_mcp.server import main_stdio
+from blender_mcp import __version__
+from blender_mcp.client_configs import (
+    CLIENTS,
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    build_config,
+    default_path,
+    resolve_client,
+    write_config,
+)
 
 logger = logging.getLogger(__name__)
+
+#: One-line reload hint printed after writing a config, per canonical client.
+RELOAD_HINTS = {
+    "claude": "Restart Claude Desktop to load the new MCP server.",
+    "vscode": (
+        "VS Code picks up .vscode/mcp.json automatically; run 'MCP: List Servers' to verify "
+        "(the user-level mcp.json lives in the VS Code profile directory, so the workspace file is used)."
+    ),
+    "codex": "Restart the Codex session to load the new MCP server.",
+    "pi": "Run /reload (or /mcp) inside a Pendant/pi session to load the new MCP server.",
+}
 
 
 def main():
@@ -22,14 +42,33 @@ Blender MCP Server provides AI-powered 3D content creation through natural langu
 Supports object construction, repository management, animation, rendering, and more.
 
 EXAMPLES:
-  # Run MCP server for Claude Desktop integration
+  # Run MCP server in stdio mode (default, used by most MCP clients)
   blender-mcp --stdio
 
-  # Run HTTP server for web clients
-  blender-mcp --http --host 127.0.0.1 --port 8001
+  # Run the streamable HTTP server (endpoint: http://127.0.0.1:10849/mcp)
+  blender-mcp --http --host 127.0.0.1 --port 10849
 
-  # Install Claude Desktop configuration
-  blender-mcp --install-config
+  # Install Claude Desktop configuration (user-level config file)
+  blender-mcp --install-config --client claude
+
+  # Install VS Code / GitHub Copilot configuration (.vscode/mcp.json in the workspace)
+  blender-mcp --install-config --client vscode
+  blender-mcp --install-config --client copilot
+
+  # Install Codex CLI configuration (~/.codex/config.toml)
+  blender-mcp --install-config --client codex
+
+  # Install Pendant (pi) configuration (~/.pi/agent/mcp.json)
+  blender-mcp --install-config --client pi
+
+  # Print a rendered config without writing anything
+  blender-mcp --install-config --client codex --print
+
+  # Write a config for every supported client to its default location
+  blender-mcp --install-config --client all
+
+  # Render an HTTP transport entry instead of stdio
+  blender-mcp --install-config --client vscode --transport http --port 10849
 
   # Check Blender installation and compatibility
   blender-mcp --check-blender
@@ -46,15 +85,59 @@ For more information, visit: https://github.com/sandraschi/blender-mcp
 
     parser.add_argument("--stdio", action="store_true", help="Run in stdio mode for MCP clients (default)")
 
-    parser.add_argument("--http", action="store_true", help="Run in HTTP mode for web clients")
+    parser.add_argument("--http", action="store_true", help="Run in HTTP mode (streamable HTTP at /mcp)")
 
-    parser.add_argument("--host", default="127.0.0.1", help="Host to bind HTTP server to (default: 127.0.0.1)")
+    parser.add_argument("--host", default=DEFAULT_HOST, help=f"Host to bind HTTP server to (default: {DEFAULT_HOST})")
 
-    parser.add_argument("--port", type=int, default=8000, help="Port to bind HTTP server to (default: 8000)")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=DEFAULT_PORT,
+        help=f"Port to bind HTTP server to (default: {DEFAULT_PORT})",
+    )
 
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
 
-    parser.add_argument("--install-config", action="store_true", help="Install Claude Desktop configuration")
+    parser.add_argument(
+        "--install-config",
+        action="store_true",
+        help="Write a ready-to-use MCP client config (choose the client with --client)",
+    )
+
+    parser.add_argument(
+        "--client",
+        choices=[*CLIENTS, "copilot", "all"],
+        default=None,
+        help="Client config to install: claude, vscode (alias: copilot), codex, pi, or all (default: claude)",
+    )
+
+    parser.add_argument(
+        "--print",
+        action="store_true",
+        dest="print_config",
+        help="Print the rendered config to stdout and write nothing",
+    )
+
+    parser.add_argument(
+        "--write",
+        metavar="PATH",
+        type=Path,
+        default=None,
+        help="Write the config to this explicit path instead of the client's default location",
+    )
+
+    parser.add_argument(
+        "--project",
+        action="store_true",
+        help="Use project/workspace-scoped default config paths instead of user-level ones",
+    )
+
+    parser.add_argument(
+        "--transport",
+        choices=["stdio", "http"],
+        default=None,
+        help="Transport for the rendered client config (default: stdio)",
+    )
 
     parser.add_argument("--check-blender", action="store_true", help="Check Blender installation and compatibility")
 
@@ -70,7 +153,7 @@ For more information, visit: https://github.com/sandraschi/blender-mcp
         help="Show current configuration and environment settings",
     )
 
-    parser.add_argument("--version", action="version", version="%(prog)s 1.0.0")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
 
     args = parser.parse_args()
 
@@ -81,8 +164,29 @@ For more information, visit: https://github.com/sandraschi/blender-mcp
     logger = logging.getLogger(__name__)
 
     try:
-        if args.install_config:
-            install_claude_config()
+        # Any config-related flag implies the config-install path; never silently ignore one.
+        config_requested = any(
+            (
+                args.install_config,
+                args.print_config,
+                args.write is not None,
+                args.client is not None,
+                args.project,
+                args.transport is not None,
+            )
+        )
+        if config_requested:
+            if args.print_config and args.write is not None:
+                parser.error("--print and --write are mutually exclusive")
+            install_client_config(
+                client=args.client or "claude",
+                transport=args.transport or "stdio",
+                host=args.host,
+                port=args.port,
+                project=args.project,
+                print_only=args.print_config,
+                write_path=args.write,
+            )
             return
 
         if args.check_blender:
@@ -98,16 +202,18 @@ For more information, visit: https://github.com/sandraschi/blender-mcp
             return
 
         if args.http:
-            # Run HTTP server
+            # Run HTTP server (streamable HTTP at /mcp plus /health)
             logger.info(f"Starting HTTP server on {args.host}:{args.port}")
             import uvicorn
 
-            from blender_mcp.server import app
+            from blender_mcp.server import asgi_app
 
-            uvicorn.run(app, host=args.host, port=args.port, log_level="debug" if args.debug else "info")
+            uvicorn.run(asgi_app, host=args.host, port=args.port, log_level="debug" if args.debug else "info")
         else:
             # Run stdio mode (default for MCP clients)
             logger.info("Starting MCP server in stdio mode")
+            from blender_mcp.server import main_stdio
+
             main_stdio()
 
     except KeyboardInterrupt:
@@ -122,61 +228,50 @@ For more information, visit: https://github.com/sandraschi/blender-mcp
         sys.exit(1)
 
 
+def install_client_config(
+    *,
+    client: str = "claude",
+    transport: str = "stdio",
+    host: str = DEFAULT_HOST,
+    port: int = DEFAULT_PORT,
+    project: bool = False,
+    print_only: bool = False,
+    write_path: Path | None = None,
+) -> None:
+    """Render and install MCP client configuration(s).
+
+    Args:
+        client: One of claude, vscode, copilot, codex, pi, or all.
+        transport: stdio or http.
+        host: Host used in rendered HTTP URLs.
+        port: Port used in rendered HTTP URLs.
+        project: Use project/workspace-scoped default paths.
+        print_only: Print the rendered config to stdout and write nothing.
+        write_path: Explicit output path (single client only).
+    """
+    if client == "all":
+        if write_path is not None:
+            raise ValueError("--write requires a single --client, not 'all'")
+        clients = list(CLIENTS)
+    else:
+        clients = [resolve_client(client)]
+
+    for resolved in clients:
+        text = build_config(resolved, transport=transport, host=host, port=port)
+        if print_only:
+            if len(clients) > 1:
+                print(f"# --- {resolved} ---")
+            print(text, end="")
+            continue
+        path = Path(write_path) if write_path is not None else default_path(resolved, project=project)
+        write_config(resolved, path, text)
+        print(f"{resolved}: wrote {path}")
+        print(f"  {RELOAD_HINTS[resolved]}")
+
+
 def install_claude_config():
-    """Install Claude Desktop configuration."""
-    import json
-    import platform
-
-    system = platform.system().lower()
-
-    if system == "windows":
-        config_dir = Path.home() / "AppData" / "Roaming" / "Claude"
-    elif system == "darwin":  # macOS
-        config_dir = Path.home() / "Library" / "Application Support" / "Claude"
-    elif system == "linux":
-        config_dir = Path.home() / ".config" / "Claude"
-    else:
-        logger.warning(f"Unsupported platform: {system}")
-        return
-
-    config_file = config_dir / "claude_desktop_config.json"
-
-    # Create config directory if it doesn't exist
-    config_dir.mkdir(parents=True, exist_ok=True)
-
-    # Load existing config or create new one
-    if config_file.exists():
-        try:
-            with open(config_file) as f:
-                config = json.load(f)
-        except json.JSONDecodeError:
-            logger.warning("Existing config file is corrupted, creating new one")
-            config = {"mcpServers": {}}
-    else:
-        config = {"mcpServers": {}}
-
-    # Add Blender MCP configuration
-    import sys
-
-    python_executable = sys.executable
-
-    config["mcpServers"]["blender-mcp"] = {
-        "command": python_executable,
-        "args": ["-c", "from blender_mcp.server import main_stdio; main_stdio()"],
-        "env": {"PYTHONPATH": str(Path(__file__).parent.parent)},
-    }
-
-    # Write config file
-    with open(config_file, "w") as f:
-        json.dump(config, f, indent=2)
-
-    print("✅ Claude Desktop configuration installed!")
-    print(f"📁 Config file: {config_file}")
-    print("🔄 Restart Claude Desktop to load the new MCP server")
-    print()
-    print("To verify installation:")
-    print("1. Open Claude Desktop")
-    print("2. Ask: 'What Blender operations can you perform?'")
+    """Install Claude Desktop configuration (back-compat wrapper)."""
+    install_client_config(client="claude")
 
 
 def check_blender_installation():

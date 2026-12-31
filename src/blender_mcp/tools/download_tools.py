@@ -12,7 +12,13 @@ from urllib.parse import urlparse
 
 import httpx
 
+try:
+    from fastmcp import Context
+except ImportError:  # pragma: no cover
+    from typing import Any as Context  # type: ignore[assignment]
+
 from ..app import app
+from ..progress import report_progress
 
 logger = logging.getLogger(__name__)
 from ..compat import *
@@ -65,7 +71,7 @@ def _get_file_type_from_url(url: str) -> str:
     return "unknown"
 
 
-async def _download_file(url: str, output_path: str, timeout: int = 30) -> bool:
+async def _download_file(url: str, output_path: str, timeout: int = 30, ctx: Context = None) -> bool:
     """Download file from URL to specified path with async httpx."""
     try:
         logger.info(f"Downloading from: {url}")
@@ -76,12 +82,19 @@ async def _download_file(url: str, output_path: str, timeout: int = 30) -> bool:
                 response.raise_for_status()
                 total_size = int(response.headers.get("content-length", 0))
                 downloaded = 0
+                last_reported_pct = -1.0
                 with open(output_path, "wb") as f:
                     async for chunk in response.aiter_bytes(chunk_size=8192):
                         f.write(chunk)
                         downloaded += len(chunk)
                         if total_size > 0:
-                            logger.debug(f"Download progress: {downloaded / total_size * 100:.1f}%")
+                            pct = downloaded / total_size * 100
+                            logger.debug(f"Download progress: {pct:.1f}%")
+                            if pct >= 100 or pct - last_reported_pct >= 5:
+                                await report_progress(
+                                    ctx, float(downloaded), float(total_size), f"Download progress: {pct:.1f}%"
+                                )
+                                last_reported_pct = pct
 
         file_size = os.path.getsize(output_path)
         logger.info(f"Download completed: {file_size} bytes")
@@ -179,6 +192,7 @@ async def blender_download(
     import_into_scene: bool = True,
     custom_filename: str | None = None,
     timeout: int = 30,
+    ctx: Context = None,
 ) -> str:
     """
     Download from URL and import, or get supported formats info (portmanteau).
@@ -256,7 +270,7 @@ Use operation="info" for this message.
 
         # Download the file
         logger.info(f"Starting download: {url}")
-        if not await _download_file(url, output_path, timeout):
+        if not await _download_file(url, output_path, timeout, ctx=ctx):
             return f"Error: Failed to download file from {url}"
 
         # Check if file was actually downloaded

@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "blender-mcp": {
+      "command": "python",
+      "args": [
+        "-m",
+        "blender_mcp.cli",
+        "--stdio"
+      ],
+      "env": {
+        "PYTHONUNBUFFERED": "1",
+        "FASTMCP_CHECK_FOR_UPDATES": "off"
+      }
+    }
+  }
+}

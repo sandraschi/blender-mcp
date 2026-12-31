@@ -25,19 +25,10 @@ with glowing eyes and watch it build in Blender.
 irm https://github.com/sandraschi/blender-mcp/releases/latest/download/install.ps1 | iex
 ```
 
-Other MCP clients (manual config via uvx):
-
-```json
-{
-  "mcpServers": {
-    "blender-mcp": {
-      "command": "uvx",
-      "args": ["blender-mcp"],
-      "env": { "BLENDER_EXECUTABLE": "C:\\Program Files\\Blender Foundation\\Blender 4.4\\blender.exe" }
-    }
-  }
-}
-```
+Other MCP clients (VS Code / GitHub Copilot, Codex, Pendant/pi): `blender-mcp
+--install-config --client <name>` writes the right config file for each - see
+**[docs/CLIENTS.md](docs/CLIENTS.md)**. Do not use `uvx blender-mcp`: that PyPI name belongs
+to an unrelated project (2.0.0).
 
 **Steps**
 

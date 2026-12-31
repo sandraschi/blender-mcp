@@ -57,6 +57,18 @@ audit-deps:
 serve:
     uv run blender-mcp-server
 
+# --- Client configs ---
+
+# Write a client MCP config (client: claude, vscode, copilot, codex, pi, all)
+# Extra flags go in args: just mcp-config codex "--project"
+mcp-config client="claude" args="":
+    uv run blender-mcp --install-config --client {{client}} {{args}}
+
+# Print a client MCP config to stdout without writing it
+# Extra flags go in args: just mcp-config-print vscode "--transport http"
+mcp-config-print client="vscode" args="":
+    uv run blender-mcp --install-config --client {{client}} --print {{args}}
+
 # --- Native App  Tauri 2 ---
 
 # --- Build Tauri native desktop app  release  full pipeline ---

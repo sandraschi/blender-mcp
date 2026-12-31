@@ -4,6 +4,13 @@
 - **Three working skills**, served to any MCP client as `skill://<name>/SKILL.md` and shown on the
   Skills page: `blender-expert`, `autonomous-modeling`, `pipeline-automation`. The old texts mostly
   showed calls that do not exist. `tests/test_skills.py` now checks every call against the real tools.
+- **Other MCP clients**: `blender-mcp --install-config` is now client-aware. `--client claude|vscode|copilot|codex|pi|all`
+  writes the file, key names and timeouts each client expects (`servers` for VS Code,
+  `startup_timeout_sec`/`tool_timeout_sec` for Codex, `exposure`/`timeout` for Pendant/pi),
+  with `--print`, `--write PATH`, `--project` and `--transport http`. Guide in `docs/CLIENTS.md`,
+  samples in `examples/mcp/`, recipes `just mcp-config` / `mcp-config-print`.
+- **`BLENDER_MCP_TOOL_PROFILE`** (`full`, `minimal`, `readonly`) to trim the tool list for clients
+  that do not need all ~72 tools.
 
 ### Changed
 - Skills live in `src/blender_mcp/skills/`, so the wheel, the installer and the `.mcpb` contain them.
@@ -14,6 +21,8 @@
 - `blender_particles`: `set_particle_physics` is no longer listed; it never existed.
 - `/api/v1/fleet/launch` only launches repos inside `FLEET_REPOS_ROOT` (default `D:/Dev/repos`) and no longer takes
   environment variables from the request.
+- Long tool calls report progress while they run.
+- Tool results that report an error are returned as errors instead of success payloads.
 ### Fixed
 - **Security: a web page in the browser could make this server act.** Requests that change something now get a 403 when
   their `Origin` header names a site outside the CORS allow list. Before, a page could launch `start.ps1` from any
@@ -37,6 +46,10 @@
 - **`blender_workflow`**: the `vrm_import` template cleared the scene and imported nothing.- **Metrics server no longer listens on the network**: with the `monitoring` extra installed, port 9091
   was open on all interfaces, which makes Windows Firewall prompt. It now uses `127.0.0.1`; set
   `PROMETHEUS_HOST=0.0.0.0` to open it (the Docker image does).
+- **`blender-mcp --http` crashed** with `'FastMCP' object is not callable`. It now serves streamable
+  HTTP at `http://127.0.0.1:10849/mcp` with a `/health` check (defaults `--host 127.0.0.1
+  --port 10849`).
+- **`blender-mcp --version` printed a hard-coded `1.0.0`**; it now prints the package version.
 
 ## [0.13.0] - 2026-12-21
 

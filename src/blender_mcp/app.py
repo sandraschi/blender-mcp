@@ -108,6 +108,20 @@ Each portmanteau tool handles multiple related operations through an 'operation'
         except Exception as exc:
             logger.warning("Telemetry setup skipped: %s", exc)
 
+        # Tool profiles + result semantics for third-party MCP clients
+        from blender_mcp.tool_surface import (
+            ResultSemanticsMiddleware,
+            active_profile,
+            apply_tool_profile,
+            relax_wrapped_output_schemas,
+        )
+
+        profile = active_profile()
+        tool_count = apply_tool_profile(app, profile)
+        relax_wrapped_output_schemas(app)
+        logger.info("Tool profile '%s' active: %d tools registered", profile, tool_count)
+        app.add_middleware(ResultSemanticsMiddleware())
+
     return app
 
 
