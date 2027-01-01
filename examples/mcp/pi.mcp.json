@@ -1,0 +1,20 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "blender-mcp": {
+      "command": "python",
+      "args": [
+        "-m",
+        "blender_mcp.cli",
+        "--stdio"
+      ],
+      "env": {
+        "PYTHONUNBUFFERED": "1",
+        "FASTMCP_CHECK_FOR_UPDATES": "off"
+      },
+      "exposure": "deferred",
+      "timeout": 600,
+      "description": "Blender 3D modeling, materials, animation and rendering"
+    }
+  }
+}

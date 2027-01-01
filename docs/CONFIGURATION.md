@@ -25,13 +25,15 @@ Environment variables and Claude Desktop config for blender-mcp.
 | `MCP_HOST` | `127.0.0.1` | HTTP/SSE bind address |
 | `MCP_PORT` | `10849` | HTTP MCP port (fleet range 10700+) |
 | `MCP_PATH` | `/mcp` | HTTP endpoint path |
+| `BLENDER_MCP_TOOL_PROFILE` | `full` | Tools registered by the server: `full` (all, about 72), `minimal` (about 15 curated tools) or `readonly` (read-only subset). Use `minimal` when a client's tool list feels heavy, `readonly` for inspect-only setups |
+| `FASTMCP_CHECK_FOR_UPDATES` | - | Set to `off` to skip the PyPI update check FastMCP runs at startup (faster, offline-safe; used in every generated client config) |
 | `BLENDER_MCP_LOG_LEVEL` | `INFO` | Python log level |
 | `BLENDER_MCP_LOG_FORMAT` | text | Set to `json` for Loki-friendly logs |
 | `BLENDER_MCP_METRICS_ENABLED` | `true` | Prometheus metrics on HTTP mode |
 | `PROMETHEUS_HOST` | `127.0.0.1` | Metrics server bind address (the Docker image sets `0.0.0.0`) |
 | `PROMETHEUS_PORT` | `9091` | Metrics scrape port when enabled |
 | `SKETCHFAB_API_TOKEN` | - | Sketchfab mesh download (optional) |
-| `PYTHONUNBUFFERED` | - | Set to `1` in Claude Desktop config |
+| `PYTHONUNBUFFERED` | - | Set to `1` in client configs (generated configs do this) |
 
 AI mesh backends (optional): see `src/blender_mcp/utils/ai_mesh_backends.py` for
 provider-specific keys (`RODIN_*`, `TRIPO_*`, etc.).
@@ -63,6 +65,24 @@ Config file locations:
 
 - **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
 - **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+## Client config generation
+
+`blender-mcp --install-config` writes the server entry for you, with the right key names
+and timeouts per client:
+
+```powershell
+blender-mcp --install-config --client vscode     # .vscode/mcp.json (servers)
+blender-mcp --install-config --client codex      # ~/.codex/config.toml
+blender-mcp --install-config --client pi         # ~/.pi/agent/mcp.json
+blender-mcp --install-config --client all --print   # preview: one block per client, with # --- <client> --- headers
+```
+
+`--client` takes `claude` (default), `vscode` (alias `copilot`), `codex`, `pi` or `all`.
+Add `--project` for the project-scoped path, `--write PATH` for an explicit file,
+`--print` to only print, and `--transport http` to emit a `url` entry instead of a stdio
+one. Generated configs set `PYTHONUNBUFFERED=1` and `FASTMCP_CHECK_FOR_UPDATES=off` in
+`env`. Per-client steps, samples and verification: [CLIENTS.md](CLIENTS.md).
 
 ## Shell Examples
 

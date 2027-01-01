@@ -1,0 +1,13 @@
+# Sample Codex config for blender-mcp.
+# Merge this block into ~/.codex/config.toml (user) or .codex/config.toml (project).
+# `python` is a placeholder: use the interpreter of your blender-mcp virtualenv
+# (`blender-mcp --install-config --client codex` writes the real path for you).
+# startup_timeout_sec is raised because the server imports ~72 tool modules at
+# start; tool_timeout_sec covers long renders.
+
+[mcp_servers.blender-mcp]
+command = "python"
+args = ["-m", "blender_mcp.cli", "--stdio"]
+env = { PYTHONUNBUFFERED = "1", FASTMCP_CHECK_FOR_UPDATES = "off" }
+startup_timeout_sec = 30
+tool_timeout_sec = 600

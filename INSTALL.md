@@ -160,6 +160,33 @@ Same invocation as Option C - stdio via `uv run blender-mcp --stdio` or
 
 ---
 
+## Other MCP clients (VS Code / Copilot, Codex, Pendant)
+
+`blender-mcp --install-config` is client-aware. It writes the right file, in the right
+shape, with the timeouts each client needs, pointing at the active venv interpreter.
+Generate once per client, from the checked-out repo (Option C/D setup):
+
+| Client | Command | File written |
+|--------|---------|--------------|
+| Claude Desktop (default) | `blender-mcp --install-config --client claude` | `claude_desktop_config.json` |
+| GitHub Copilot in VS Code | `blender-mcp --install-config --client vscode` | `.vscode/mcp.json` (`servers`) |
+| Codex CLI / IDE extension | `blender-mcp --install-config --client codex` | `~/.codex/config.toml` (`[mcp_servers.blender-mcp]`) |
+| Pendant (pi) in VS Code | `blender-mcp --install-config --client pi` | `~/.pi/agent/mcp.json` |
+| All of them | `blender-mcp --install-config --client all` | every file above |
+
+Add `--project` for the project-scoped path, `--print` to print instead of writing,
+`--write PATH` for an explicit file, and `--transport http` to point clients at a
+long-lived `blender-mcp --http` server (`http://127.0.0.1:10849/mcp`) instead of stdio.
+
+Sample configs ready to copy: [examples/mcp/](examples/mcp/). Per-client install steps,
+verification, removal, tool profiles and troubleshooting: **[docs/CLIENTS.md](docs/CLIENTS.md)**.
+
+> **Note:** `uvx blender-mcp` installs an unrelated PyPI project (2.0.0). Use a clone with
+> `uv sync --all-extras`, or `uvx --from git+https://github.com/sandraschi/blender-mcp blender-mcp --stdio`.
+> `blender-mcp --version` prints `0.13.x` for this server.
+
+---
+
 ## Prerequisites
 
 ### Required

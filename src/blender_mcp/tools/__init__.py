@@ -202,8 +202,11 @@ def register_tools(server: Any) -> None:
     Args:
         server: The MCP server instance
     """
-    for tool in _tools.values():
-        server.register_tool(tool)
+    from blender_mcp.tool_surface import active_profile, filter_tools
+
+    names = filter_tools(list(_tools.keys()), active_profile())
+    for name in names:
+        server.register_tool(_tools[name])
 
 
 def discover_tools(package: str = "blender_mcp.tools") -> None:
